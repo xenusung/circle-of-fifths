@@ -1,0 +1,1719 @@
+/* ==========================================================================
+   화성학 5도권 (Circle of Fifths) — Minimal Pastel Design System
+   ========================================================================== */
+
+:root {
+  --bg: #FAF8F5;
+  --surface: #FFFFFF;
+  --surface-subtle: #F5F2EC;
+  --border: #E5DFD4;
+  --border-strong: #CFC7B9;
+
+  --text-primary: #161820;
+  --text-secondary: #3C404E;
+  --text-muted: #5C6172;
+
+  /* Dynamic active key accent (updated smoothly by JS) */
+  --active-accent: #C8786A;
+  --active-soft: #F8EAE6;
+  --active-soft-2: #F3D6CE;
+  --active-text: #5A322B;
+
+  /* Harmonic function soft pastel pills */
+  --func-t-bg: #EBF4EE;
+  --func-t-text: #3A6E50;
+  --func-sd-bg: #EDF1FA;
+  --func-sd-text: #3F5E94;
+  --func-d-bg: #FAEEEC;
+  --func-d-text: #9E4E43;
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 9px;
+  --shadow-soft: 0 10px 30px rgba(43, 45, 53, 0.045), 0 1px 3px rgba(43, 45, 53, 0.03);
+  --shadow-hover: 0 8px 20px rgba(43, 45, 53, 0.07);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.45;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Shell & Header
+   ========================================================================== */
+
+.app-shell {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 22px 26px 36px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  transition: max-width 0.25s ease;
+}
+
+.app-shell.is-modal-mode {
+  max-width: 1420px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #F5DDD6,
+    #F5EAD4,
+    #E4F0DC,
+    #DCEEF0,
+    #E2E8F8,
+    #EFE3F5,
+    #F5DDD6
+  );
+  border: 1.5px solid #E5DFD5;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brand-mark span {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--active-accent);
+  transition: border-color 0.25s ease;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.brand-en {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  box-shadow: 0 2px 8px rgba(43, 45, 53, 0.03);
+  transition: all 0.2s ease;
+}
+
+.icon-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.icon-pill.is-active {
+  color: var(--active-text);
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+}
+
+.icon-pill:not(.is-active) .sound-wave-1,
+.icon-pill:not(.is-active) .sound-wave-2 {
+  opacity: 0.22;
+}
+
+.icon-svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ==========================================================================
+   Main 2-Column Layout
+   ========================================================================== */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(350px, 455px);
+  gap: 22px;
+  align-items: start;
+}
+
+/* When Modal Diatonic Chords tab is active, keep wheel clickable on the left
+   and give the 8-column Modal Diatonic table generous room on the right */
+.workspace.is-modal-mode {
+  grid-template-columns: minmax(390px, 500px) minmax(0, 1fr);
+}
+
+/* ==========================================================================
+   Wheel Stage (Left)
+   ========================================================================== */
+
+.wheel-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wheel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 18px 20px 18px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.wheel-svg-wrap {
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.cof-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+/* Interactive Wedge Styles */
+.wheel-wedge {
+  cursor: pointer;
+  transition: opacity 0.24s ease, filter 0.24s ease;
+}
+
+.wheel-wedge .wedge-path {
+  transition: fill 0.22s ease, stroke 0.22s ease, stroke-width 0.22s ease;
+}
+
+.wheel-wedge:hover .wedge-path {
+  filter: brightness(0.965);
+}
+
+.wheel-wedge.is-dimmed {
+  opacity: 0.9;
+}
+
+.wheel-wedge.is-dimmed:hover {
+  opacity: 1;
+}
+
+.wheel-wedge.is-selected {
+  opacity: 1;
+}
+
+.wheel-wedge.is-diatonic {
+  opacity: 1;
+}
+
+.wheel-wedge.is-chord-focus .wedge-path {
+  filter: saturate(1.2) brightness(0.95);
+}
+
+.staff-wedge {
+  cursor: pointer;
+  transition: opacity 0.24s ease;
+}
+
+.staff-wedge.is-dimmed {
+  opacity: 0.94;
+}
+
+.staff-wedge.is-dimmed:hover {
+  opacity: 1;
+}
+
+.wedge-key-text {
+  font-weight: 800;
+  fill: var(--text-primary);
+  pointer-events: none;
+  transition: fill 0.2s ease;
+}
+
+.wedge-major-text {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.wedge-minor-text {
+  font-size: 21px;
+  font-weight: 700;
+  fill: #1F2330;
+}
+
+.wedge-acc-label {
+  font-size: 15.5px;
+  font-weight: 700;
+  fill: #474C5E;
+  pointer-events: none;
+}
+
+.wedge-roman-pill {
+  pointer-events: none;
+}
+
+.wedge-roman-text {
+  font-size: 14.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* Center Medallion */
+.center-medallion-bg {
+  fill: #FFFFFF;
+  stroke: var(--active-soft-2);
+  stroke-width: 2.8;
+  transition: stroke 0.25s ease;
+}
+
+.center-medallion-ring {
+  fill: none;
+  stroke: var(--active-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.55;
+  transition: stroke 0.25s ease;
+}
+
+.center-key-label {
+  font-size: 36px;
+  font-weight: 800;
+  fill: var(--text-primary);
+  letter-spacing: -0.025em;
+}
+
+.center-mode-label {
+  font-size: 16px;
+  font-weight: 700;
+  fill: var(--active-text);
+}
+
+.center-sig-label {
+  font-size: 15.5px;
+  font-weight: 700;
+  fill: var(--text-secondary);
+}
+
+.center-play-btn {
+  cursor: pointer;
+}
+
+.center-play-btn rect {
+  fill: var(--active-soft);
+  stroke: var(--active-accent);
+  stroke-width: 1.2;
+  transition: fill 0.18s ease;
+}
+
+.center-play-btn:hover rect {
+  fill: var(--active-soft-2);
+}
+
+.center-play-btn text {
+  font-size: 14.5px;
+  font-weight: 700;
+  fill: var(--active-text);
+  pointer-events: none;
+}
+
+/* Wheel Footer */
+.wheel-footer {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wheel-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3.5px;
+  display: inline-block;
+  border: 1px solid rgba(43, 45, 53, 0.12);
+}
+
+.swatch-staff {
+  background: #FAF6F3;
+}
+
+.swatch-major {
+  background: #F4E6DF;
+}
+
+.swatch-minor {
+  background: #E8D9D2;
+}
+
+.swatch-diatonic {
+  background: var(--active-soft-2);
+  border-color: var(--active-accent);
+}
+
+.enharmonic-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.enharmonic-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.enh-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  transition: all 0.18s ease;
+}
+
+.enh-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.enh-chip.is-alt {
+  background: var(--active-soft);
+  color: var(--active-text);
+  border-color: var(--active-soft-2);
+}
+
+/* ==========================================================================
+   Right Inspector Panel
+   ========================================================================== */
+
+.inspector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tab-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Panel Switcher Tabs */
+.panel-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 6px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-soft);
+}
+
+.panel-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.panel-tab:hover {
+  color: var(--text-primary);
+  background: var(--surface-subtle);
+}
+
+.panel-tab.is-active {
+  background: var(--active-soft);
+  color: var(--active-text);
+  box-shadow: inset 0 0 0 1.5px var(--active-accent);
+}
+
+.tab-major-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--active-text);
+  border: 1px solid var(--border);
+}
+
+.modal-shortcut-pill.is-active {
+  background: #F7F1CF;
+  color: #4D4422;
+  border-color: #E5DCAC;
+}
+
+/* ==========================================================================
+   Modal Diatonic Chords Window & Textbook Grid Table
+   ========================================================================== */
+
+.modal-chords-window {
+  padding: 20px 22px 22px;
+}
+
+.modal-window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.modal-window-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal-chart-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.025em;
+}
+
+.modal-key-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--active-soft);
+  color: var(--active-text);
+  border: 1.5px solid var(--active-accent);
+}
+
+.modal-key-badge.is-disabled-badge {
+  background: #F1EFEA;
+  color: #6B6E7B;
+  border-color: #D5D0C5;
+}
+
+.modal-click-hint {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Minor-key Disabled Notice Banner */
+.modal-disabled-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 15px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #FBF5EC;
+  border: 1.5px solid #EBD5B3;
+  color: #5B4220;
+}
+
+.modal-disabled-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+.modal-disabled-text strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #4A3314;
+}
+
+.modal-switch-major-btn {
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #FFFFFF;
+  color: #4A3314;
+  border: 1.5px solid #DFC295;
+  box-shadow: 0 2px 6px rgba(74, 51, 20, 0.06);
+  transition: all 0.16s ease;
+}
+
+.modal-switch-major-btn:hover {
+  background: #4A3314;
+  color: #FFFFFF;
+  border-color: #4A3314;
+}
+
+/* Modern Card-Grid Container (no Excel borders) */
+.modal-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  transition: opacity 0.22s ease, filter 0.22s ease;
+}
+
+.modal-table-wrap.is-disabled {
+  opacity: 0.42;
+  filter: grayscale(0.55);
+  pointer-events: none;
+  user-select: none;
+}
+
+.modal-modes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 650px;
+}
+
+.modal-mode-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+/* Left Column: Mode Pill Button */
+.modal-mode-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.84rem;
+  line-height: 1.25;
+  transition: all 0.18s ease;
+}
+
+.modal-mode-label:hover {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+  color: var(--active-text);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(43, 45, 53, 0.05);
+}
+
+.modal-mode-label .mode-sub {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.modal-mode-label:hover .mode-sub {
+  color: var(--active-text);
+  opacity: 0.85;
+}
+
+/* Right 7-Column Chord Cards Grid */
+.modal-chords-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.modal-chord-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 60px;
+  padding: 7px 4px 8px;
+  border-radius: var(--radius-md);
+  background: #FAF8F3;
+  border: 1px solid #ECE7DD;
+  font-family: inherit;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.modal-chord-card:hover {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 14px rgba(43, 45, 53, 0.06);
+}
+
+.modal-chord-card:active {
+  transform: translateY(0);
+}
+
+.modal-card-roman {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(43, 45, 53, 0.06);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--text-secondary);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.modal-chord-card:hover .modal-card-roman {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--active-soft-2);
+  color: var(--active-text);
+}
+
+.modal-card-symbol {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  line-height: 1.15;
+  transition: color 0.18s ease;
+}
+
+.modal-chord-card:hover .modal-card-symbol {
+  color: var(--active-text);
+}
+
+.modal-chord-card.is-playing,
+.modal-chord-card.is-selected {
+  background: var(--active-accent);
+  border-color: var(--active-accent);
+  box-shadow: 0 6px 16px rgba(43, 45, 53, 0.12);
+}
+
+.modal-chord-card.is-playing .modal-card-roman,
+.modal-chord-card.is-selected .modal-card-roman {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.modal-chord-card.is-playing .modal-card-symbol,
+.modal-chord-card.is-selected .modal-card-symbol {
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   Static Reference Card: Mode Interval Formulas
+   ========================================================================== */
+
+.mode-intervals-card {
+  padding: 20px 22px 22px;
+}
+
+.mode-intervals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.mode-intervals-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.mode-intervals-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.legend-dot-altered {
+  width: 11px;
+  height: 11px;
+  border-radius: 3.5px;
+  background: var(--active-soft);
+  border: 1px solid var(--active-soft-2);
+  display: inline-block;
+}
+
+.mode-intervals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mode-interval-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.mode-interval-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.mode-interval-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.interval-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 6px 4px;
+  border-radius: var(--radius-md);
+  background: #FAF8F3;
+  border: 1px solid #ECE7DD;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.interval-chip.is-altered {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+  color: var(--active-text);
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .mode-interval-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .mode-interval-name {
+    justify-content: flex-start;
+    padding: 6px 12px;
+  }
+}
+
+.panel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* 1. Key Hero */
+.key-hero {
+  background: linear-gradient(145deg, var(--active-soft) 0%, #FFFFFF 72%);
+  border-color: var(--active-soft-2);
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+
+.key-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.key-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--active-accent);
+  color: #FFFFFF;
+  letter-spacing: 0.01em;
+  transition: background 0.25s ease;
+}
+
+.relative-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+  transition: all 0.18s ease;
+}
+
+.relative-jump-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--active-accent);
+}
+
+.key-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.key-title {
+  margin: 0;
+  font-size: 1.72rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.key-ko {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--active-text);
+  opacity: 0.82;
+}
+
+.play-scale-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(43, 45, 53, 0.05);
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.play-scale-btn svg {
+  width: 13px;
+  height: 13px;
+  color: var(--active-accent);
+}
+
+.play-scale-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--active-accent);
+  box-shadow: var(--shadow-hover);
+}
+
+.play-scale-btn:active {
+  transform: translateY(0);
+}
+
+.key-hero-options {
+  margin-top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.key-hero-options:empty,
+.key-hero-options.is-empty {
+  display: none;
+}
+
+/* Segmented Controls */
+.segmented-control {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.segmented-control.compact {
+  background: var(--surface-subtle);
+  padding: 2.5px;
+}
+
+.seg-btn {
+  padding: 4px 11px;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all 0.16s ease;
+}
+
+.seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.seg-btn.is-active {
+  background: var(--surface);
+  color: var(--active-text);
+  box-shadow: 0 1px 4px rgba(43, 45, 53, 0.08);
+}
+
+.key-hero .seg-btn.is-active {
+  background: var(--active-accent);
+  color: #FFFFFF;
+}
+
+/* Card Header */
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.card-en {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.card-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* 2. Key Signature & Staff */
+.sig-count-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--active-soft);
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+}
+
+.staff-box {
+  background: #FCFBF9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px 6px;
+  overflow: hidden;
+}
+
+.detail-staff-svg {
+  display: block;
+}
+
+.detail-staff-svg .staff-note {
+  cursor: pointer;
+  transition: fill 0.18s ease;
+}
+
+.accidental-list {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acc-chip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--active-soft);
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+}
+
+.acc-empty {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* 3. Scale Notes */
+.scale-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.note-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1.5px solid transparent;
+  transition: all 0.18s ease;
+}
+
+.note-pill:hover {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+  transform: translateY(-1px);
+}
+
+.note-pill.is-tonic {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+}
+
+.note-pill.is-highlighted {
+  background: var(--active-accent);
+  border-color: var(--active-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(43, 45, 53, 0.1);
+}
+
+.note-pill.is-playing {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--active-soft-2);
+}
+
+.note-degree {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.note-name {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.note-ko {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.note-pill.is-highlighted .note-degree,
+.note-pill.is-highlighted .note-name,
+.note-pill.is-highlighted .note-ko {
+  color: #FFFFFF;
+}
+
+.note-pill.is-highlighted .note-degree,
+.note-pill.is-highlighted .note-ko {
+  opacity: 0.86;
+}
+
+/* 4. Diatonic Chords */
+.chords-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.chord-row {
+  display: grid;
+  grid-template-columns: 48px 82px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1.5px solid transparent;
+  transition: all 0.18s ease;
+}
+
+.chord-row:hover {
+  background: var(--active-soft);
+  border-color: var(--active-soft-2);
+}
+
+.chord-row.is-active {
+  background: var(--active-soft);
+  border-color: var(--active-accent);
+  box-shadow: 0 4px 12px rgba(43, 45, 53, 0.06);
+}
+
+.chord-roman {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--active-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chord-symbol {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+}
+
+.chord-tones {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chord-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.func-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.func-T {
+  background: var(--func-t-bg);
+  color: var(--func-t-text);
+}
+
+.func-SD {
+  background: var(--func-sd-bg);
+  color: var(--func-sd-text);
+}
+
+.func-D {
+  background: var(--func-d-bg);
+  color: var(--func-d-text);
+}
+
+.chord-quality-tag {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  display: none;
+}
+
+.chords-legend {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.chords-tip {
+  margin-left: auto;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Stage 1: Horizontal Guitar Root-Explorer Fretboard
+   ========================================================================== */
+
+.guitar-fretboard-card {
+  padding: 15px 18px 16px;
+  border-radius: var(--radius-xl);
+}
+
+.guitar-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.guitar-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.guitar-chord-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--active-accent);
+  color: #FFFFFF;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(43, 45, 53, 0.1);
+}
+
+.guitar-card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.guitar-card-sub {
+  margin: 1px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.guitar-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.guitar-close-btn:hover {
+  background: var(--active-soft);
+  color: var(--active-text);
+  border-color: var(--active-soft-2);
+}
+
+.guitar-fretboard-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: #FCFBF9;
+  border: 1px solid var(--border);
+  padding: 6px 6px 4px;
+}
+
+.fretboard-svg {
+  width: 100%;
+  min-width: 420px;
+  height: auto;
+  display: block;
+  user-select: none;
+}
+
+.string-name-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--text-muted);
+}
+
+.string-name-label.is-bass {
+  fill: var(--text-primary);
+  font-weight: 800;
+}
+
+.fret-num-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--text-muted);
+}
+
+.fret-num-label.is-inlay {
+  fill: var(--text-primary);
+  font-weight: 800;
+}
+
+.fret-root-dot {
+  cursor: pointer;
+}
+
+.fret-root-dot .root-dot-circle {
+  transition: transform 0.15s ease, filter 0.15s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.fret-root-dot:hover .root-dot-circle {
+  transform: scale(1.13);
+  filter: brightness(0.94);
+}
+
+.fret-root-dot .root-dot-text {
+  font-size: 11px;
+  font-weight: 800;
+  fill: #FFFFFF;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Stage 2: Floating Horizontal Guitar Voicing Diagram Popup
+   ========================================================================== */
+
+.voicing-popup {
+  position: fixed;
+  z-index: 1200;
+  width: 344px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1.5px solid var(--active-soft-2);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px 14px;
+  box-shadow: 0 18px 42px rgba(22, 24, 32, 0.15), 0 4px 12px rgba(22, 24, 32, 0.06);
+  animation: popupFadeIn 0.16s ease-out;
+}
+
+@keyframes popupFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.voicing-popup-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.voicing-popup-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.voicing-popup-symbol {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.voicing-popup-pos-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: var(--active-soft);
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+}
+
+.voicing-popup-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.voicing-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--active-soft);
+  color: var(--active-text);
+  border: 1px solid var(--active-soft-2);
+  transition: all 0.16s ease;
+}
+
+.voicing-replay-btn:hover {
+  background: var(--active-accent);
+  color: #FFFFFF;
+  border-color: var(--active-accent);
+}
+
+.voicing-form-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.voicing-form-tabs {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface-subtle);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+}
+
+.voicing-form-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+}
+
+.voicing-form-btn:hover {
+  color: var(--text-primary);
+}
+
+.voicing-form-btn.is-active {
+  background: var(--active-accent);
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(43, 45, 53, 0.12);
+}
+
+.voicing-form-desc {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.voicing-diagram-wrap {
+  background: #FCFBF9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 6px 6px 4px;
+}
+
+.voicing-diagram-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.diagram-string-num {
+  font-size: 11px;
+  font-weight: 800;
+  fill: var(--text-secondary);
+}
+
+.diagram-fret-num {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--text-secondary);
+}
+
+.diagram-mute-x {
+  font-size: 13px;
+  font-weight: 800;
+  fill: #9A9EA9;
+}
+
+.diagram-degree-text {
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: #FFFFFF;
+  pointer-events: none;
+}
+
+.voicing-notes-footer {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.voicing-notes-list {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   Responsive Design
+   ========================================================================== */
+
+@media (max-width: 1020px) {
+  .workspace,
+  .workspace.is-modal-mode {
+    grid-template-columns: 1fr;
+    max-width: 780px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .wheel-stage {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    padding: 14px 14px 28px;
+  }
+
+  .wheel-card {
+    padding: 12px 10px 14px;
+  }
+
+  .panel-card {
+    padding: 15px 14px;
+  }
+
+  .scale-notes-grid {
+    gap: 5px;
+  }
+
+  .note-name {
+    font-size: 0.86rem;
+  }
+
+  .chord-row {
+    grid-template-columns: 42px 70px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 9px 10px;
+  }
+
+  .chords-tip {
+    margin-left: 0;
+    width: 100%;
+  }
+}
