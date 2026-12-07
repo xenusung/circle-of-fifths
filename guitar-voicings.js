@@ -328,44 +328,44 @@
     } = opts;
 
     const W = 640;
-    const H = 162;
+    const H = 144;
     const nutX = 58;
     const fretSpan = 40; // 14 frets * 40 = 560 -> 58..622
     const fretsStart = 62;
-    const topY = 26;
-    const stringGap = 20; // 1..6 => y = 26..126
+    const topY = 20;
+    const stringGap = 18; // 1..6 => y = 20..110
 
     let svg = `<svg class="fretboard-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${rootNote} 근음 위치 기타 지판 (0~14프렛)">`;
 
     // Warm maple/rosewood-inspired pastel fingerboard surface
-    svg += `<rect x="${nutX}" y="${topY - 10}" width="${14 * fretSpan + 4}" height="${5 * stringGap + 20}" rx="8" fill="#FAF6EE" stroke="#E5DFD4" stroke-width="1.2"/>`;
+    svg += `<rect x="${nutX}" y="${topY - 9}" width="${14 * fretSpan + 4}" height="${5 * stringGap + 18}" rx="8" fill="#FAF6EE" stroke="#E5DFD4" stroke-width="1.2"/>`;
 
     // Fret markers (inlays at 3, 5, 7, 9, 12)
     const midY = topY + 2.5 * stringGap;
     [3, 5, 7, 9].forEach((f) => {
       const fx = fretsStart + (f - 0.5) * fretSpan;
-      svg += `<circle cx="${fx}" cy="${midY}" r="4.5" fill="#E3DDD1"/>`;
+      svg += `<circle cx="${fx}" cy="${midY}" r="4.2" fill="#E3DDD1"/>`;
     });
     const f12x = fretsStart + (12 - 0.5) * fretSpan;
-    svg += `<circle cx="${f12x}" cy="${topY + 1.5 * stringGap}" r="4.2" fill="#DDD6C8"/>`;
-    svg += `<circle cx="${f12x}" cy="${topY + 3.5 * stringGap}" r="4.2" fill="#DDD6C8"/>`;
+    svg += `<circle cx="${f12x}" cy="${topY + 1.5 * stringGap}" r="4" fill="#DDD6C8"/>`;
+    svg += `<circle cx="${f12x}" cy="${topY + 3.5 * stringGap}" r="4" fill="#DDD6C8"/>`;
 
     // Open-string column separator & Nut
-    svg += `<rect x="${nutX}" y="${topY - 10}" width="4.5" height="${5 * stringGap + 20}" rx="1.5" fill="#7C776D"/>`;
+    svg += `<rect x="${nutX}" y="${topY - 9}" width="4.5" height="${5 * stringGap + 18}" rx="1.5" fill="#7C776D"/>`;
 
     // Fret wires 1..14
     for (let f = 1; f <= 14; f++) {
       const fx = fretsStart + f * fretSpan;
-      svg += `<line x1="${fx}" y1="${topY - 10}" x2="${fx}" y2="${topY + 5 * stringGap + 10}" stroke="#CFC8BA" stroke-width="1.4"/>`;
+      svg += `<line x1="${fx}" y1="${topY - 9}" x2="${fx}" y2="${topY + 5 * stringGap + 9}" stroke="#CFC8BA" stroke-width="1.4"/>`;
     }
 
     // Bottom fret numbers 0..14
     const openCenterX = 44;
-    svg += `<text class="fret-num-label" x="${openCenterX}" y="${topY + 5 * stringGap + 24}" text-anchor="middle">0</text>`;
+    svg += `<text class="fret-num-label" x="${openCenterX}" y="${topY + 5 * stringGap + 21}" text-anchor="middle">0</text>`;
     for (let f = 1; f <= 14; f++) {
       const fx = fretsStart + (f - 0.5) * fretSpan;
       const isMarked = f === 3 || f === 5 || f === 7 || f === 9 || f === 12;
-      svg += `<text class="fret-num-label ${isMarked ? 'is-inlay' : ''}" x="${fx}" y="${topY + 5 * stringGap + 24}" text-anchor="middle">${f}</text>`;
+      svg += `<text class="fret-num-label ${isMarked ? 'is-inlay' : ''}" x="${fx}" y="${topY + 5 * stringGap + 21}" text-anchor="middle">${f}</text>`;
     }
 
     // 6 Horizontal Strings: 1 (top) -> 6 (bottom)
@@ -502,12 +502,209 @@
     return svg;
   }
 
+  /**
+   * Scale Fretboard SVG (0–14 frets, strings 1E top -> 6E bottom).
+   * Displays all 7 scale tones across all 6 strings; clicking any dot plays that guitar pitch.
+   */
+  function buildScaleFretboardSVG(opts) {
+    const {
+      rootNote,
+      scaleNotes = [],
+      accentColor = '#C8786A'
+    } = opts;
+
+    const scaleMap = new Map();
+    scaleNotes.forEach((n, idx) => {
+      const pc = noteToPitchClass(n);
+      if (!scaleMap.has(pc)) {
+        scaleMap.set(pc, { noteName: n, isRoot: idx === 0 });
+      }
+    });
+
+    const W = 640;
+    const H = 144;
+    const nutX = 58;
+    const fretSpan = 40;
+    const fretsStart = 62;
+    const topY = 20;
+    const stringGap = 18;
+    const openCenterX = 44;
+
+    let svg = `<svg class="fretboard-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${rootNote} 스케일 기타 지판 (0~14프렛)">`;
+
+    svg += `<rect x="${nutX}" y="${topY - 9}" width="${14 * fretSpan + 4}" height="${5 * stringGap + 18}" rx="8" fill="#FAF6EE" stroke="#E5DFD4" stroke-width="1.2"/>`;
+
+    const midY = topY + 2.5 * stringGap;
+    [3, 5, 7, 9].forEach((f) => {
+      const fx = fretsStart + (f - 0.5) * fretSpan;
+      svg += `<circle cx="${fx}" cy="${midY}" r="4.2" fill="#E3DDD1"/>`;
+    });
+    const f12x = fretsStart + (12 - 0.5) * fretSpan;
+    svg += `<circle cx="${f12x}" cy="${topY + 1.5 * stringGap}" r="4" fill="#DDD6C8"/>`;
+    svg += `<circle cx="${f12x}" cy="${topY + 3.5 * stringGap}" r="4" fill="#DDD6C8"/>`;
+
+    svg += `<rect x="${nutX}" y="${topY - 9}" width="4.5" height="${5 * stringGap + 18}" rx="1.5" fill="#7C776D"/>`;
+
+    for (let f = 1; f <= 14; f++) {
+      const fx = fretsStart + f * fretSpan;
+      svg += `<line x1="${fx}" y1="${topY - 9}" x2="${fx}" y2="${topY + 5 * stringGap + 9}" stroke="#CFC8BA" stroke-width="1.4"/>`;
+    }
+
+    svg += `<text class="fret-num-label" x="${openCenterX}" y="${topY + 5 * stringGap + 21}" text-anchor="middle">0</text>`;
+    for (let f = 1; f <= 14; f++) {
+      const fx = fretsStart + (f - 0.5) * fretSpan;
+      const isMarked = f === 3 || f === 5 || f === 7 || f === 9 || f === 12;
+      svg += `<text class="fret-num-label ${isMarked ? 'is-inlay' : ''}" x="${fx}" y="${topY + 5 * stringGap + 21}" text-anchor="middle">${f}</text>`;
+    }
+
+    for (let s = 1; s <= 6; s++) {
+      const sy = topY + (s - 1) * stringGap;
+      const thickness = 1.0 + (s - 1) * 0.28;
+      const isBass = s >= 4;
+      const strokeCol = isBass ? '#6F6A62' : '#969087';
+
+      svg += `<text class="string-name-label ${isBass ? 'is-bass' : ''}" x="19" y="${sy}" text-anchor="middle" dominant-baseline="central">${STRING_LABELS[s]}</text>`;
+      svg += `<line x1="${openCenterX - 6}" y1="${sy}" x2="${fretsStart + 14 * fretSpan}" y2="${sy}" stroke="${strokeCol}" stroke-width="${thickness.toFixed(2)}"/>`;
+    }
+
+    for (let s = 1; s <= 6; s++) {
+      const sy = topY + (s - 1) * stringGap;
+      for (let f = 0; f <= 14; f++) {
+        const pc = (OPEN_PC[s] + f) % 12;
+        const info = scaleMap.get(pc);
+        if (!info) continue;
+
+        const cx = f === 0 ? openCenterX : fretsStart + (f - 0.5) * fretSpan;
+        const midi = OPEN_MIDI[s] + f;
+        const r = info.isRoot ? 9.4 : 8.5;
+        const fill = info.isRoot ? accentColor : '#353947';
+
+        svg += `<g class="fret-scale-dot ${info.isRoot ? 'is-root' : ''}" data-midi="${midi}" tabindex="0" role="button" aria-label="${s}번줄 ${f}프렛 ${info.noteName} 듣기">`;
+        svg += `<circle class="scale-dot-circle" cx="${cx}" cy="${sy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="1.4"/>`;
+        svg += `<text class="scale-dot-text" x="${cx}" y="${sy + 0.5}" text-anchor="middle" dominant-baseline="central">${info.noteName}</text>`;
+        svg += `</g>`;
+      }
+    }
+
+    svg += '</svg>';
+    return svg;
+  }
+
+  /**
+   * 2-Octave Mini Piano Keyboard SVG (C3 MIDI 48 to B4 MIDI 71, 24 keys).
+   * Highlights active chord pitches or scale pitch classes and lets users click any key.
+   */
+  function buildMiniPianoSVG(opts) {
+    const {
+      highlightedPcs = [],
+      rootPc = null,
+      exactMidis = [],
+      accentColor = '#C8786A',
+      accentSoft = '#F3D6CE',
+      accentText = '#5A322B',
+      pcLabels = {}
+    } = opts;
+
+    const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
+    const BLACK_AFTER_WHITE = [
+      { whiteOffset: 0, semi: 1 },
+      { whiteOffset: 1, semi: 3 },
+      { whiteOffset: 3, semi: 6 },
+      { whiteOffset: 4, semi: 8 },
+      { whiteOffset: 5, semi: 10 }
+    ];
+
+    const whiteW = 33;
+    const whiteH = 70;
+    const blackW = 21;
+    const blackH = 42;
+    const totalW = 14 * whiteW; // 462
+    const totalH = 74;
+
+    const pcSet = new Set(highlightedPcs);
+    const midiSet = new Set();
+    if (Array.isArray(exactMidis) && exactMidis.length > 0) {
+      exactMidis.forEach((m) => {
+        let wrapped = m;
+        while (wrapped < 48) wrapped += 12;
+        while (wrapped > 71) wrapped -= 12;
+        midiSet.add(wrapped);
+      });
+    }
+    const useExactMidi = midiSet.size > 0;
+
+    let whiteSvg = '';
+    let blackSvg = '';
+
+    for (let oct = 0; oct < 2; oct++) {
+      const baseMidi = 48 + oct * 12; // C3, C4
+      const octLabel = oct + 3;
+
+      WHITE_SEMITONES.forEach((semi, idx) => {
+        const whiteIdx = oct * 7 + idx;
+        const x = whiteIdx * whiteW;
+        const midi = baseMidi + semi;
+        const pc = semi % 12;
+        const isActive = useExactMidi ? midiSet.has(midi) : pcSet.has(pc);
+        const isRoot = isActive && rootPc !== null && pc === rootPc;
+
+        let fill = '#FFFFFF';
+        let labelCol = '#9A9EA9';
+        if (isRoot) {
+          fill = accentColor;
+          labelCol = '#FFFFFF';
+        } else if (isActive) {
+          fill = accentSoft;
+          labelCol = accentText;
+        }
+
+        const noteText = isActive
+          ? (pcLabels[pc] || PC_SHARP[pc])
+          : (semi === 0 ? `C${octLabel}` : '');
+
+        whiteSvg += `<g class="piano-key is-white ${isActive ? 'is-active' : ''} ${isRoot ? 'is-root' : ''}" data-midi="${midi}" tabindex="0" role="button" aria-label="피아노 ${PC_SHARP[pc]}${octLabel}">`;
+        whiteSvg += `<rect x="${x + 0.6}" y="1" width="${whiteW - 1.2}" height="${whiteH}" rx="4" fill="${fill}" stroke="#D8D2C6" stroke-width="1.1"/>`;
+        if (noteText) {
+          whiteSvg += `<text class="piano-key-label" x="${x + whiteW / 2}" y="${whiteH - 10}" text-anchor="middle" dominant-baseline="central" style="fill:${labelCol}">${noteText}</text>`;
+        }
+        whiteSvg += `</g>`;
+      });
+
+      BLACK_AFTER_WHITE.forEach((bk) => {
+        const boundaryX = (oct * 7 + bk.whiteOffset + 1) * whiteW;
+        const x = boundaryX - blackW / 2;
+        const midi = baseMidi + bk.semi;
+        const pc = bk.semi % 12;
+        const isActive = useExactMidi ? midiSet.has(midi) : pcSet.has(pc);
+        const isRoot = isActive && rootPc !== null && pc === rootPc;
+
+        let fill = '#363A47';
+        if (isRoot) {
+          fill = accentColor;
+        } else if (isActive) {
+          fill = '#5B6275';
+        }
+
+        blackSvg += `<g class="piano-key is-black ${isActive ? 'is-active' : ''} ${isRoot ? 'is-root' : ''}" data-midi="${midi}" tabindex="0" role="button" aria-label="피아노 ${PC_SHARP[pc]}${octLabel}">`;
+        blackSvg += `<rect x="${x.toFixed(1)}" y="1" width="${blackW}" height="${blackH}" rx="3" fill="${fill}" stroke="#232630" stroke-width="1"/>`;
+        if (isActive) {
+          blackSvg += `<circle cx="${(x + blackW / 2).toFixed(1)}" cy="${blackH - 9}" r="3.2" fill="#FFFFFF" opacity="0.92"/>`;
+        }
+        blackSvg += `</g>`;
+      });
+    }
+
+    return `<svg class="mini-piano-svg" viewBox="0 0 ${totalW} ${totalH}" role="img" aria-label="2옥타브 미니 피아노 건반">${whiteSvg}${blackSvg}</svg>`;
+  }
+
   global.GuitarVoicings = {
     QUALITY_LABEL_KO,
     normalizeChordQuality,
     getRootPositions,
     getVoicingsForRoot,
     buildFullFretboardSVG,
-    buildVoicingDiagramSVG
+    buildScaleFretboardSVG,
+    buildVoicingDiagramSVG,
+    buildMiniPianoSVG
   };
 })(window);

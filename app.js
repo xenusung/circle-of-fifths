@@ -10,11 +10,14 @@
   const {
     PASTEL_PALETTE,
     CIRCLE_POSITIONS,
+    noteToPitchClass,
     noteToKorean,
     getAccidentalList,
     getScaleNotes,
     getDiatonicChords,
     getModalDiatonicTable,
+    getSecondaryDominants,
+    getKeyQuickProgressions,
     notesToAscendingMidi
   } = window.MusicTheory;
 
@@ -27,8 +30,31 @@
     getRootPositions,
     getVoicingsForRoot,
     buildFullFretboardSVG,
-    buildVoicingDiagramSVG
+    buildScaleFretboardSVG,
+    buildVoicingDiagramSVG,
+    buildMiniPianoSVG
   } = window.GuitarVoicings;
+  const {
+    ROOT_OPTIONS,
+    QUALITY_OPTIONS,
+    TENSION_GROUPS,
+    BASS_OPTIONS,
+    PROGRESSION_PRESETS,
+    buildChord
+  } = window.ChordBuilder;
+
+  function cloneBuilderSpec(spec) {
+    return {
+      rootIdx: spec.rootIdx,
+      qualityIdx: spec.qualityIdx,
+      tensions: {
+        ninth: spec.tensions ? spec.tensions.ninth : null,
+        eleventh: spec.tensions ? spec.tensions.eleventh : null,
+        thirteenth: spec.tensions ? spec.tensions.thirteenth : null
+      },
+      bassIdx: spec.bassIdx || 0
+    };
+  }
 
   // =========================================================================
   // Application State
@@ -41,17 +67,39 @@
     }
   })();
 
+  const initialPreset = PROGRESSION_PRESETS['ii-v-i'].items.map(cloneBuilderSpec);
+
   const state = {
     positionIndex: 0, // 0..11 (0 = 12 o'clock C / Am)
     mode: 'major', // 'major' | 'minor'
-    activeTab: savedTab === 'diatonic' ? 'diatonic' : 'modal', // 'diatonic' | 'modal'
+    activeTab: ['diatonic', 'modal', 'builder'].includes(savedTab) ? savedTab : 'modal',
     modalMajorPosIndex: 0, // Updated ONLY when a Major key is selected
     selectedModalCellKey: null, // e.g. 'dorian:2'
+    activeModalScale: null, // { modeId, title, keyRoot, notes } — Mini Piano only
     chordType: 'triad', // 'triad' | 'seventh'
     minorType: 'natural', // 'natural' | 'harmonic'
     selectedChordDegree: null, // 1..7 or null
-    activeGuitarChord: null, // { symbol, root, qualityKey, roman, source }
+    activeSecondaryKey: null, // e.g. 'ii:dom' or 'I:sub'
+    activeQuickProgId: null, // e.g. 'maj-ii-v-i'
+    fretboardMode: 'root', // 'root' | 'scale'
+    activeGuitarChord: null, // { symbol, root, qualityKey, midis, roman, source }
     activeVoicingPopup: null, // { rootString, rootFret, formIndex, anchorRect }
+    isWheelModalOpen: false,
+    builder: {
+      rootIdx: 0, // C
+      qualityIdx: 9, // Δ7 (Maj7)
+      tensions: { ninth: null, eleventh: null, thirteenth: null },
+      bassIdx: 0, // Root
+      autoPlay: true
+    },
+    progression: {
+      items: initialPreset,
+      isPlaying: false,
+      loop: true,
+      bpm: 96,
+      beatsPerChord: 2,
+      activeStepIdx: -1
+    },
     soundEnabled: true,
     // Active enharmonic variant index per clock position (relevant for 5, 6, 7)
     variantByPos: CIRCLE_POSITIONS.map((p) => p.defaultVariant)
@@ -91,14 +139,23 @@
   function stopScheduledScale() {
     scaleTimers.forEach((id) => clearTimeout(id));
     scaleTimers = [];
-    document.querySelectorAll('.note-pill.is-playing, .modal-chord-card.is-playing').forEach((el) => {
+    document.querySelectorAll('.note-pill.is-playing, .modal-chord-card.is-playing, .quick-prog-row.is-playing').forEach((el) => {
       el.classList.remove('is-playing');
     });
+    state.activeQuickProgId = null;
+    if (typeof stopProgressionPlayback === 'function') {
+      stopProgressionPlayback(true);
+    }
   }
 
   function playCurrentScale() {
     stopScheduledScale();
     if (!state.soundEnabled || !JazzAudio) return;
+    state.fretboardMode = 'scale';
+    state.activeVoicingPopup = null;
+    renderGuitarFretboard();
+    renderVoicingPopup();
+
     const variant = getActiveVariant();
     const scale = getScaleNotes(variant, state.mode, state.minorType);
     const midis = notesToAscendingMidi(scale, 60);
@@ -450,13 +507,22 @@
     svg += `<text class="center-sig-label" x="${CX}" y="${CY + 22}" text-anchor="middle" dominant-baseline="central">${sigSub}</text>`;
 
     // Compact Play button inside center medallion
-    svg += `<g class="center-play-btn" id="centerPlayBtn" tabindex="0" role="button" aria-label="스케일 재생">`;
+    svg += `<g class="center-play-btn" tabindex="0" role="button" aria-label="스케일 재생">`;
     svg += `<rect x="${CX - 43}" y="${CY + 36}" width="86" height="27" rx="13.5"/>`;
     svg += `<text x="${CX}" y="${CY + 50}" text-anchor="middle" dominant-baseline="central">▶ 스케일</text>`;
     svg += `</g>`;
     svg += `</g>`;
 
     svg += '</svg>';
+
+    mountWheelInto(container, svg);
+    if (state.isWheelModalOpen) {
+      mountWheelInto(document.getElementById('wheelModalContainer'), svg);
+    }
+  }
+
+  function mountWheelInto(container, svg) {
+    if (!container) return;
     container.innerHTML = svg;
 
     // Bind Wheel Events
@@ -475,7 +541,7 @@
       });
     });
 
-    const centerPlayBtn = document.getElementById('centerPlayBtn');
+    const centerPlayBtn = container.querySelector('.center-play-btn');
     if (centerPlayBtn) {
       centerPlayBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -495,17 +561,46 @@
   // =========================================================================
   function updateEnharmonicChips() {
     [5, 6, 7].forEach((posIdx) => {
-      const btn = document.getElementById(`enhBtn${posIdx}`);
-      if (!btn) return;
+      const chips = document.querySelectorAll(`.enh-chip[data-pos="${posIdx}"]`);
+      if (!chips.length) return;
       const pos = CIRCLE_POSITIONS[posIdx];
       const activeVarIdx = state.variantByPos[posIdx];
       const v0 = pos.variants[0];
       const v1 = pos.variants[1];
-      btn.innerHTML = activeVarIdx === 0
+      const html = activeVarIdx === 0
         ? `<strong>${v0.majorLabel}</strong> / ${v1.majorLabel}`
         : `${v0.majorLabel} / <strong>${v1.majorLabel}</strong>`;
-      btn.classList.toggle('is-alt', activeVarIdx === 1);
+      chips.forEach((btn) => {
+        btn.innerHTML = html;
+        btn.classList.toggle('is-alt', activeVarIdx === 1);
+      });
     });
+  }
+
+  function openWheelModal() {
+    if (state.isWheelModalOpen) return;
+    if (state.activeVoicingPopup) {
+      state.activeVoicingPopup = null;
+      renderGuitarFretboard();
+      renderVoicingPopup();
+      renderMiniPiano();
+    }
+    state.isWheelModalOpen = true;
+    const modal = document.getElementById('wheelModal');
+    if (modal) modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    renderWheel();
+    updateEnharmonicChips();
+  }
+
+  function closeWheelModal() {
+    if (!state.isWheelModalOpen) return;
+    state.isWheelModalOpen = false;
+    const modal = document.getElementById('wheelModal');
+    if (modal) modal.classList.add('hidden');
+    const modalContainer = document.getElementById('wheelModalContainer');
+    if (modalContainer) modalContainer.innerHTML = '';
+    document.body.style.overflow = '';
   }
 
   // =========================================================================
@@ -523,16 +618,21 @@
     const highlightedIndices = activeChord ? activeChord.toneIndices : [];
 
     // 1. Key Hero
-    document.getElementById('modeBadge').textContent = isMajor ? '장조 · Major' : '단조 · Minor';
+    const btnMajor = document.getElementById('modeBtnMajor');
+    const btnMinor = document.getElementById('modeBtnMinor');
+
+    btnMajor.textContent = `장조 · ${variant.majorLabel}`;
+    btnMajor.classList.toggle('is-active', isMajor);
+    btnMajor.setAttribute('aria-pressed', String(isMajor));
+
+    btnMinor.textContent = `나란한단조 · ${variant.minorLabel}`;
+    btnMinor.classList.toggle('is-active', !isMajor);
+    btnMinor.setAttribute('aria-pressed', String(!isMajor));
+
     document.getElementById('keyTitle').textContent = isMajor
       ? `${variant.majorLabel} Major`
       : `${variant.minorLabel} (${variant.minorLabel.replace('m', '')} Minor)`;
     document.getElementById('keyKo').textContent = isMajor ? variant.majorKo : variant.minorKo;
-
-    const relBtn = document.getElementById('relativeJumpBtn');
-    relBtn.textContent = isMajor
-      ? `나란한단조 ${variant.minorLabel} ↗`
-      : `나란한장조 ${variant.majorLabel} ↗`;
 
     // Contextual Hero Options (Enharmonic switch & Minor type toggle)
     const enhWrap = document.getElementById('enharmonicSwitchWrap');
@@ -570,6 +670,54 @@
     }
 
     optionsRow.classList.toggle('is-empty', pos.variants.length <= 1 && isMajor);
+
+    // Related Keys Quick Jump (Subdominant, Dominant, Parallel Major/Minor)
+    const relatedBar = document.getElementById('relatedKeysBar');
+    const subDomPos = mod12(state.positionIndex - 1);
+    const domPos = mod12(state.positionIndex + 1);
+    const parallelPos = isMajor ? mod12(state.positionIndex - 3) : mod12(state.positionIndex + 3);
+    const parallelMode = isMajor ? 'minor' : 'major';
+
+    const subDomVar = getVariantForPos(subDomPos);
+    const domVar = getVariantForPos(domPos);
+    const parVar = getVariantForPos(parallelPos);
+
+    const relatedItems = [
+      {
+        role: '버금딸림조 (IV)',
+        label: isMajor ? subDomVar.majorLabel : subDomVar.minorLabel,
+        pos: subDomPos,
+        mode: state.mode
+      },
+      {
+        role: '딸림조 (V)',
+        label: isMajor ? domVar.majorLabel : domVar.minorLabel,
+        pos: domPos,
+        mode: state.mode
+      },
+      {
+        role: isMajor ? '같은으뜸음단조' : '같은으뜸음장조',
+        label: parallelMode === 'major' ? parVar.majorLabel : parVar.minorLabel,
+        pos: parallelPos,
+        mode: parallelMode
+      }
+    ];
+
+    relatedBar.innerHTML =
+      `<span class="related-keys-label">근친조 이동</span>` +
+      relatedItems
+        .map((rk) =>
+          `<button type="button" class="related-key-chip" data-rk-pos="${rk.pos}" data-rk-mode="${rk.mode}" title="${rk.role} (${rk.label})로 이동">` +
+          `<span>${rk.role}</span>${rk.label}` +
+          `</button>`
+        )
+        .join('');
+
+    relatedBar.querySelectorAll('.related-key-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectKey(Number(btn.dataset.rkPos), btn.dataset.rkMode, true);
+      });
+    });
 
     // 2. Key Signature & Detailed Staff
     const sigPill = document.getElementById('sigCountPill');
@@ -681,13 +829,17 @@
         const isTurningOn = state.selectedChordDegree !== deg;
         state.selectedChordDegree = isTurningOn ? deg : null;
         state.selectedModalCellKey = null;
+        state.activeModalScale = null;
+        state.activeSecondaryKey = null;
         state.activeVoicingPopup = null;
+        state.fretboardMode = 'root';
 
         if (isTurningOn) {
           state.activeGuitarChord = {
             symbol: chordObj.symbol,
             root: chordObj.root,
             qualityKey: normalizeChordQuality(chordObj, state.chordType === 'seventh'),
+            midis: notesToAscendingMidi(chordObj.tones, 60),
             roman: chordObj.roman,
             source: 'diatonic'
           };
@@ -697,6 +849,147 @@
 
         playChordNotes(chordObj.tones);
         renderAll();
+        flashFretboardCard();
+      });
+    });
+
+    // 5. Auto-Transposed Quick Progressions inside Scale Notes Card
+    const quickProgs = getKeyQuickProgressions(variant, state.mode);
+    const quickListEl = document.getElementById('quickProgsList');
+    quickListEl.innerHTML = quickProgs
+      .map((qp) => {
+        const isPlaying = state.activeQuickProgId === qp.id;
+        return (
+          `<div class="quick-prog-row ${isPlaying ? 'is-playing' : ''}" data-qp-id="${qp.id}">` +
+          `<button type="button" class="quick-prog-play" data-qp-id="${qp.id}" title="${qp.title} 연속 재생">` +
+          `<span class="quick-prog-play-icon">▶</span>` +
+          `<span class="quick-prog-info">` +
+          `<span class="quick-prog-name">${qp.title}</span>` +
+          `<span class="quick-prog-chords">${qp.chords.map((c) => c.symbol).join(' → ')}</span>` +
+          `</span>` +
+          `</button>` +
+          `<button type="button" class="quick-prog-send" data-qp-id="${qp.id}" title="코드 빌더 진행 패드로 보내기">빌더 ↗</button>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    quickListEl.querySelectorAll('.quick-prog-play').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qp = quickProgs.find((p) => p.id === btn.dataset.qpId);
+        if (!qp) return;
+        stopScheduledScale();
+        state.activeQuickProgId = qp.id;
+        document.querySelectorAll('.quick-prog-row').forEach((r) => {
+          r.classList.toggle('is-playing', r.dataset.qpId === qp.id);
+        });
+
+        const stepMs = 480;
+        qp.chords.forEach((ch, idx) => {
+          const timer = setTimeout(() => {
+            playMidiList(ch.midis, idx === qp.chords.length - 1 ? 1.85 : 0.72, 0.030);
+            if (idx === qp.chords.length - 1) {
+              const endT = setTimeout(() => {
+                state.activeQuickProgId = null;
+                document.querySelectorAll('.quick-prog-row.is-playing').forEach((r) => r.classList.remove('is-playing'));
+              }, 550);
+              scaleTimers.push(endT);
+            }
+          }, idx * stepMs);
+          scaleTimers.push(timer);
+        });
+      });
+    });
+
+    quickListEl.querySelectorAll('.quick-prog-send').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qp = quickProgs.find((p) => p.id === btn.dataset.qpId);
+        if (!qp) return;
+        stopScheduledScale();
+        state.progression.items = qp.chords.map((ch) => {
+          const rIdx = ROOT_OPTIONS.findIndex((r) => r.pc === ch.rootPc);
+          const qIdx = QUALITY_OPTIONS.findIndex((q) => q.id === ch.qualityId);
+          return {
+            rootIdx: rIdx >= 0 ? rIdx : 0,
+            qualityIdx: qIdx >= 0 ? qIdx : 9,
+            tensions: { ninth: null, eleventh: null, thirteenth: null },
+            bassIdx: 0
+          };
+        });
+        if (state.progression.items[0]) {
+          state.builder.rootIdx = state.progression.items[0].rootIdx;
+          state.builder.qualityIdx = state.progression.items[0].qualityIdx;
+          state.builder.tensions = { ninth: null, eleventh: null, thirteenth: null };
+          state.builder.bassIdx = 0;
+        }
+        setActiveTab('builder');
+        renderChordBuilder();
+        renderProgressionPad();
+      });
+    });
+
+    // 6. Secondary Dominants & Tritone Substitutes Card
+    const secDoms = getSecondaryDominants(variant, state.mode);
+    const secDomListEl = document.getElementById('secDomList');
+    secDomListEl.innerHTML = secDoms
+      .map((item) => {
+        const domKey = `${item.id}:dom`;
+        const subKey = `${item.id}:sub`;
+        const isDomActive = state.activeSecondaryKey === domKey;
+        const isSubActive = state.activeSecondaryKey === subKey;
+
+        const primaryHtml = item.includePrimary
+          ? `<button type="button" class="sec-dom-btn ${isDomActive ? 'is-active' : ''}" data-sec-key="${domKey}" title="${item.roman} (${item.domSymbol}) 재생">${item.domSymbol}</button>`
+          : `<span class="sec-dom-btn is-placeholder">본래 5도</span>`;
+
+        return (
+          `<div class="sec-dom-row">` +
+          `<div class="sec-dom-target">` +
+          `<span class="sec-dom-roman">${item.roman}</span>` +
+          `<span class="sec-dom-dest">→ ${item.targetLabel}</span>` +
+          `</div>` +
+          `${primaryHtml}` +
+          `<button type="button" class="sec-dom-btn ${isSubActive ? 'is-active' : ''}" data-sec-key="${subKey}" title="${item.targetLabel} 트라이톤 대리코드 (${item.subSymbol}) 재생">${item.subSymbol}</button>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    secDomListEl.querySelectorAll('button.sec-dom-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const secKey = btn.dataset.secKey;
+        const [targetId, kind] = secKey.split(':');
+        const entry = secDoms.find((s) => s.id === targetId);
+        if (!entry) return;
+
+        const isTurningOn = state.activeSecondaryKey !== secKey;
+        state.activeSecondaryKey = isTurningOn ? secKey : null;
+        state.selectedChordDegree = null;
+        state.selectedModalCellKey = null;
+        state.activeModalScale = null;
+        state.activeVoicingPopup = null;
+        state.fretboardMode = 'root';
+
+        const chordRoot = kind === 'dom' ? entry.domRoot : entry.subRoot;
+        const chordSymbol = kind === 'dom' ? entry.domSymbol : entry.subSymbol;
+        const chordMidis = kind === 'dom' ? entry.domMidis : entry.subMidis;
+
+        if (isTurningOn) {
+          state.activeGuitarChord = {
+            symbol: chordSymbol,
+            root: chordRoot,
+            qualityKey: '7',
+            midis: chordMidis,
+            roman: kind === 'dom' ? entry.roman : `SubV7/${entry.id}`,
+            source: 'secondary'
+          };
+        } else {
+          state.activeGuitarChord = null;
+        }
+
+        playMidiList(chordMidis, 1.95, 0.030);
+        renderAll();
+        flashFretboardCard();
       });
     });
   }
@@ -706,47 +999,30 @@
   // =========================================================================
   function renderTabState() {
     const isModalTab = state.activeTab === 'modal';
-    document.getElementById('appShell').classList.toggle('is-modal-mode', isModalTab);
-    document.getElementById('workspaceGrid').classList.toggle('is-modal-mode', isModalTab);
+    const isBuilderTab = state.activeTab === 'builder';
+    const isDiatonicTab = state.activeTab === 'diatonic';
 
-    document.getElementById('diatonicTabView').classList.toggle('hidden', isModalTab);
+    document.getElementById('diatonicTabView').classList.toggle('hidden', !isDiatonicTab);
     document.getElementById('modalTabView').classList.toggle('hidden', !isModalTab);
+    document.getElementById('builderTabView').classList.toggle('hidden', !isBuilderTab);
 
     const btnDiatonic = document.getElementById('tabBtnDiatonic');
     const btnModal = document.getElementById('tabBtnModal');
-    const headerShortcut = document.getElementById('headerModalToggle');
+    const btnBuilder = document.getElementById('tabBtnBuilder');
+    const headerModal = document.getElementById('headerModalToggle');
+    const headerBuilder = document.getElementById('headerBuilderToggle');
 
-    btnDiatonic.classList.toggle('is-active', !isModalTab);
-    btnDiatonic.setAttribute('aria-selected', String(!isModalTab));
+    btnDiatonic.classList.toggle('is-active', isDiatonicTab);
+    btnDiatonic.setAttribute('aria-selected', String(isDiatonicTab));
 
     btnModal.classList.toggle('is-active', isModalTab);
     btnModal.setAttribute('aria-selected', String(isModalTab));
 
-    headerShortcut.classList.toggle('is-active', isModalTab);
-  }
+    btnBuilder.classList.toggle('is-active', isBuilderTab);
+    btnBuilder.setAttribute('aria-selected', String(isBuilderTab));
 
-  function playModalRowSequence(rowObj) {
-    if (state.mode !== 'major') return;
-    stopScheduledScale();
-    const stepMs = 480;
-
-    rowObj.cells.forEach((cell, i) => {
-      const cellKey = `${rowObj.id}:${cell.colIdx}`;
-      const timer = setTimeout(() => {
-        playMidiList(cell.midis, i === rowObj.cells.length - 1 ? 1.9 : 0.72, 0.030);
-        document.querySelectorAll('.modal-chord-card.is-playing').forEach((el) => el.classList.remove('is-playing'));
-        const btn = document.querySelector(`.modal-chord-card[data-cell-key="${cellKey}"]`);
-        if (btn) btn.classList.add('is-playing');
-
-        if (i === rowObj.cells.length - 1) {
-          const clearTimer = setTimeout(() => {
-            if (btn) btn.classList.remove('is-playing');
-          }, 520);
-          scaleTimers.push(clearTimer);
-        }
-      }, i * stepMs);
-      scaleTimers.push(timer);
-    });
+    headerModal.classList.toggle('is-active', isModalTab);
+    headerBuilder.classList.toggle('is-active', isBuilderTab);
   }
 
   function renderModalDiatonicPanel() {
@@ -778,9 +1054,14 @@
 
     modesList.innerHTML = rows
       .map((row) => {
+        const isModeSel =
+          isMajorActive &&
+          state.activeModalScale &&
+          state.activeModalScale.modeId === row.id;
         const modeTitleHtml = row.sub
-          ? `${row.title}<span class="mode-sub">${row.sub}</span>`
-          : `${row.title}`;
+          ? `<span class="modal-mode-title">${row.title} <span class="mode-sub">${row.sub}</span></span>`
+          : `<span class="modal-mode-title">${row.title}</span>`;
+        const modeNotesHtml = `<span class="modal-mode-notes">${row.scaleNotes.join(' ')}</span>`;
 
         const chordCardsHtml = row.cells
           .map((c) => {
@@ -800,7 +1081,7 @@
 
         return (
           `<div class="modal-mode-row">` +
-          `<button type="button" class="modal-mode-label" data-row-id="${row.id}" ${!isMajorActive ? 'disabled tabindex="-1"' : ''} title="${row.title} 7화음 연속 듣기">${modeTitleHtml}</button>` +
+          `<button type="button" class="modal-mode-label ${isModeSel ? 'is-selected' : ''}" data-row-id="${row.id}" ${!isMajorActive ? 'disabled tabindex="-1"' : ''} title="${row.title} 스케일 피아노 건반 표시">${modeTitleHtml}${modeNotesHtml}</button>` +
           `<div class="modal-chords-grid">${chordCardsHtml}</div>` +
           `</div>`
         );
@@ -820,14 +1101,18 @@
 
           const isTurningOn = state.selectedModalCellKey !== cellKey;
           state.selectedModalCellKey = isTurningOn ? cellKey : null;
+          state.activeModalScale = null;
           state.selectedChordDegree = null;
+          state.activeSecondaryKey = null;
           state.activeVoicingPopup = null;
+          state.fretboardMode = 'root';
 
           if (isTurningOn) {
             state.activeGuitarChord = {
               symbol: cellObj.symbol,
               root: cellObj.root,
               qualityKey: normalizeChordQuality(cellObj.suffix, true),
+              midis: cellObj.midis,
               roman: cellObj.roman,
               source: 'modal'
             };
@@ -837,43 +1122,98 @@
 
           playMidiList(cellObj.midis, 1.95, 0.030);
           renderAll();
+          flashFretboardCard();
         });
       });
 
       modesList.querySelectorAll('.modal-mode-label').forEach((th) => {
         th.addEventListener('click', () => {
           const rowObj = rows.find((r) => r.id === th.dataset.rowId);
-          if (rowObj) playModalRowSequence(rowObj);
+          if (!rowObj) return;
+          state.activeModalScale = {
+            modeId: rowObj.id,
+            title: rowObj.title,
+            keyRoot: majorVariant.majorLabel,
+            notes: rowObj.scaleNotes.slice()
+          };
+          modesList.querySelectorAll('.modal-mode-label').forEach((el) => {
+            el.classList.toggle('is-selected', el.dataset.rowId === rowObj.id);
+          });
+          renderMiniPiano();
         });
       });
     }
   }
 
   // =========================================================================
-  // Guitar Root-Explorer Fretboard (Stage 1) & Voicing Popup (Stage 2)
+  // Guitar Dual-Mode Fretboard (Always Visible), Voicing Popup & Mini Piano
   // =========================================================================
+  function getEffectiveGuitarChord() {
+    if (state.activeGuitarChord) return state.activeGuitarChord;
+    const variant = getActiveVariant();
+    const chords = getDiatonicChords(variant, state.mode, state.chordType, state.minorType);
+    const tonic = chords[0];
+    return {
+      symbol: tonic.symbol,
+      root: tonic.root,
+      qualityKey: normalizeChordQuality(tonic, state.chordType === 'seventh'),
+      midis: notesToAscendingMidi(tonic.tones, 60),
+      roman: tonic.roman,
+      source: 'tonic-default'
+    };
+  }
+
   function renderGuitarFretboard() {
-    const card = document.getElementById('guitarFretboardCard');
     const wrap = document.getElementById('guitarFretboardWrap');
     const badge = document.getElementById('guitarChordBadge');
     const sub = document.getElementById('guitarFretboardSub');
+    const pal = getActivePalette();
 
-    if (!state.activeGuitarChord) {
-      card.classList.add('hidden');
-      wrap.innerHTML = '';
+    document.querySelectorAll('#fretboardModeSwitch .seg-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.fbMode === state.fretboardMode);
+    });
+
+    if (state.fretboardMode === 'scale') {
+      const variant = getActiveVariant();
+      const scaleNotes = getScaleNotes(variant, state.mode, state.minorType);
+      const keyLabel = state.mode === 'major' ? `${variant.majorLabel} Major` : variant.minorLabel;
+
+      badge.textContent = keyLabel;
+      sub.textContent = '선택 키 스케일 구성음 · 음표 클릭 시 기타 단음 재생';
+
+      wrap.innerHTML = buildScaleFretboardSVG({
+        rootNote: scaleNotes[0],
+        scaleNotes,
+        accentColor: pal.accent
+      });
+
+      wrap.querySelectorAll('.fret-scale-dot').forEach((dot) => {
+        const playDot = () => {
+          const midi = Number(dot.dataset.midi);
+          if (JazzAudio) {
+            JazzAudio.playNote(midi, { duration: 1.0, gain: 0.9 });
+          }
+        };
+        dot.addEventListener('click', playDot);
+        dot.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            playDot();
+          }
+        });
+      });
       return;
     }
 
-    const { symbol, root, qualityKey } = state.activeGuitarChord;
-    const pal = getActivePalette();
+    const effective = getEffectiveGuitarChord();
+    const { symbol, root, qualityKey } = effective;
     const rootPositions = getRootPositions(root);
     const activeRootKey = state.activeVoicingPopup
       ? `${state.activeVoicingPopup.rootString}:${state.activeVoicingPopup.rootFret}`
       : null;
 
-    card.classList.remove('hidden');
     badge.textContent = symbol;
-    sub.textContent = `${QUALITY_LABEL_KO[qualityKey] || qualityKey} · 6·5·4번줄 근음(${root})을 클릭해 보이싱 확인`;
+    sub.textContent = `6·5·4번줄 근음(${root}) 클릭: 보이싱 확인`;
 
     wrap.innerHTML = buildFullFretboardSVG({
       rootNote: root,
@@ -894,12 +1234,15 @@
 
         if (isSameRoot) {
           state.activeVoicingPopup = null;
+          state.activeModalScale = null;
           renderGuitarFretboard();
           renderVoicingPopup();
+          renderMiniPiano();
           return;
         }
 
         const anchorRect = dot.getBoundingClientRect();
+        state.activeModalScale = null;
         state.activeVoicingPopup = {
           rootString,
           rootFret,
@@ -914,6 +1257,7 @@
 
         renderGuitarFretboard();
         renderVoicingPopup();
+        renderMiniPiano();
       };
 
       dot.addEventListener('click', openPopup);
@@ -921,6 +1265,89 @@
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           openPopup(e);
+        }
+      });
+    });
+  }
+
+  function renderMiniPiano() {
+    const wrap = document.getElementById('miniPianoWrap');
+    const status = document.getElementById('miniPianoStatus');
+    if (!wrap || !status) return;
+
+    const pal = getActivePalette();
+    const variant = getActiveVariant();
+    const scaleNotes = getScaleNotes(variant, state.mode, state.minorType);
+    const keyLabel = state.mode === 'major' ? `${variant.majorLabel} Major` : variant.minorLabel;
+
+    let highlightedPcs = scaleNotes.map((n) => noteToPitchClass(n));
+    let rootPc = noteToPitchClass(scaleNotes[0]);
+    let exactMidis = [];
+    const pcLabels = {};
+    scaleNotes.forEach((n) => {
+      pcLabels[noteToPitchClass(n)] = n;
+    });
+
+    const effective = getEffectiveGuitarChord();
+    if (state.activeModalScale) {
+      const modalNotes = state.activeModalScale.notes;
+      highlightedPcs = modalNotes.map((n) => noteToPitchClass(n));
+      rootPc = noteToPitchClass(modalNotes[0]);
+      exactMidis = [];
+      Object.keys(pcLabels).forEach((k) => delete pcLabels[k]);
+      modalNotes.forEach((n) => {
+        pcLabels[noteToPitchClass(n)] = n;
+      });
+      const badgeText = `${state.activeModalScale.keyRoot} ${state.activeModalScale.title} · ${modalNotes.join(' ')}`;
+      status.textContent = badgeText;
+      status.title = badgeText;
+    } else if (state.activeVoicingPopup && state.fretboardMode === 'root') {
+      const voicings = getVoicingsForRoot(
+        effective.root,
+        effective.qualityKey,
+        state.activeVoicingPopup.rootString,
+        state.activeVoicingPopup.rootFret
+      );
+      const activeV = voicings[state.activeVoicingPopup.formIndex] || voicings[0];
+      if (activeV) {
+        exactMidis = activeV.midis;
+        rootPc = noteToPitchClass(effective.root);
+        status.textContent = `${effective.symbol} 보이싱 (${activeV.rootString}번줄)`;
+        status.title = status.textContent;
+      }
+    } else if (state.activeGuitarChord) {
+      exactMidis = state.activeGuitarChord.midis || [];
+      rootPc = noteToPitchClass(state.activeGuitarChord.root);
+      highlightedPcs = exactMidis.map((m) => ((m % 12) + 12) % 12);
+      status.textContent = `${state.activeGuitarChord.symbol} 코드 구성음`;
+      status.title = status.textContent;
+    } else {
+      status.textContent = `${keyLabel} 스케일`;
+      status.title = status.textContent;
+    }
+
+    wrap.innerHTML = buildMiniPianoSVG({
+      highlightedPcs,
+      rootPc,
+      exactMidis,
+      accentColor: pal.accent,
+      accentSoft: pal.accentSoft,
+      accentText: pal.text,
+      pcLabels
+    });
+
+    wrap.querySelectorAll('.piano-key').forEach((keyEl) => {
+      const playKey = () => {
+        const midi = Number(keyEl.dataset.midi);
+        if (JazzAudio) {
+          JazzAudio.playNote(midi, { duration: 0.95, gain: 0.88 });
+        }
+      };
+      keyEl.addEventListener('click', playKey);
+      keyEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          playKey();
         }
       });
     });
@@ -949,13 +1376,13 @@
   function renderVoicingPopup() {
     const popup = document.getElementById('voicingPopup');
 
-    if (!state.activeGuitarChord || !state.activeVoicingPopup) {
+    if (state.fretboardMode !== 'root' || !state.activeVoicingPopup) {
       popup.classList.add('hidden');
       popup.innerHTML = '';
       return;
     }
 
-    const { symbol, root, qualityKey } = state.activeGuitarChord;
+    const { symbol, root, qualityKey } = getEffectiveGuitarChord();
     const { rootString, rootFret, anchorRect } = state.activeVoicingPopup;
     const voicings = getVoicingsForRoot(root, qualityKey, rootString, rootFret);
 
@@ -1016,6 +1443,7 @@
           playMidiList(nextVoicing.midis, 2.0, 0.030);
         }
         renderVoicingPopup();
+        renderMiniPiano();
       });
     });
 
@@ -1034,18 +1462,435 @@
         state.activeVoicingPopup = null;
         renderGuitarFretboard();
         renderVoicingPopup();
+        renderMiniPiano();
       });
     }
   }
 
+  // =========================================================================
+  // Tab 3: Wheel-Picker Chord Builder & Progression Pad
+  // =========================================================================
+  const WHEEL_ITEM_HEIGHT = 34;
+  let progressionTimer = null;
+
+  function populateWheelTrack(trackId, options, kind) {
+    const track = document.getElementById(trackId);
+    if (!track) return;
+    track.innerHTML = options
+      .map((opt, idx) =>
+        `<button type="button" class="wheel-item" tabindex="-1" data-wheel-kind="${kind}" data-wheel-idx="${idx}">${opt.label}</button>`
+      )
+      .join('');
+  }
+
+  function updateWheelColumn(trackId, selectedIdx) {
+    const track = document.getElementById(trackId);
+    if (!track) return;
+    if (track.parentElement) {
+      track.parentElement.scrollTop = 0;
+    }
+    const offsetY = (2 - selectedIdx) * WHEEL_ITEM_HEIGHT;
+    track.style.transform = `translateY(${offsetY}px)`;
+
+    track.querySelectorAll('.wheel-item').forEach((el, idx) => {
+      const dist = Math.abs(idx - selectedIdx);
+      el.classList.toggle('is-selected', dist === 0);
+      el.classList.toggle('is-near', dist === 1);
+    });
+  }
+
+  function initWheelPickers() {
+    populateWheelTrack('wheelTrackRoot', ROOT_OPTIONS, 'root');
+    populateWheelTrack('wheelTrackQuality', QUALITY_OPTIONS, 'quality');
+    populateWheelTrack('wheelTrackBass', BASS_OPTIONS, 'bass');
+
+    const getCount = (kind) => {
+      if (kind === 'root') return ROOT_OPTIONS.length;
+      if (kind === 'quality') return QUALITY_OPTIONS.length;
+      return BASS_OPTIONS.length;
+    };
+
+    const getIndex = (kind) => {
+      if (kind === 'root') return state.builder.rootIdx;
+      if (kind === 'quality') return state.builder.qualityIdx;
+      return state.builder.bassIdx;
+    };
+
+    const setIndex = (kind, nextIdx) => {
+      if (kind === 'root') {
+        const len = ROOT_OPTIONS.length;
+        state.builder.rootIdx = ((nextIdx % len) + len) % len;
+      } else if (kind === 'quality') {
+        state.builder.qualityIdx = Math.max(0, Math.min(QUALITY_OPTIONS.length - 1, nextIdx));
+      } else {
+        state.builder.bassIdx = Math.max(0, Math.min(BASS_OPTIONS.length - 1, nextIdx));
+      }
+      onBuilderChanged(true);
+    };
+
+    // Click any item inside a wheel track to snap to it
+    ['wheelTrackRoot', 'wheelTrackQuality', 'wheelTrackBass'].forEach((trackId) => {
+      const track = document.getElementById(trackId);
+      if (!track) return;
+      track.addEventListener('click', (e) => {
+        const btn = e.target.closest('.wheel-item');
+        if (!btn) return;
+        setIndex(btn.dataset.wheelKind, Number(btn.dataset.wheelIdx));
+      });
+    });
+
+    // ▲ / ▼ step buttons
+    document.querySelectorAll('.wheel-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [kind, deltaStr] = btn.dataset.wheelStep.split(':');
+        const delta = Number(deltaStr);
+        setIndex(kind, getIndex(kind) + delta);
+      });
+    });
+
+    // Mouse-wheel drum scrolling with smooth throttle + keyboard arrows on viewport
+    document.querySelectorAll('.wheel-viewport').forEach((vp) => {
+      let lastStepAt = 0;
+      vp.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastStepAt < 55) return;
+        if (Math.abs(e.deltaY) < 4) return;
+        lastStepAt = now;
+        const kind = vp.dataset.wheelKind;
+        const dir = e.deltaY > 0 ? 1 : -1;
+        setIndex(kind, getIndex(kind) + dir);
+      }, { passive: false });
+
+      vp.addEventListener('keydown', (e) => {
+        const kind = vp.dataset.wheelKind;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIndex(kind, getIndex(kind) + 1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIndex(kind, getIndex(kind) - 1);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const built = buildChord(state.builder);
+          playMidiList(built.midis, 1.95, 0.030);
+        }
+      });
+    });
+  }
+
+  let fretboardFlashTimer = null;
+  function flashFretboardCard() {
+    const card = document.getElementById('guitarFretboardCard');
+    if (!card) return;
+    card.classList.remove('is-flash');
+    void card.offsetWidth;
+    card.classList.add('is-flash');
+    if (fretboardFlashTimer) clearTimeout(fretboardFlashTimer);
+    fretboardFlashTimer = setTimeout(() => {
+      card.classList.remove('is-flash');
+    }, 360);
+  }
+
+  function syncBuilderGuitarFretboard(built) {
+    if (state.activeTab !== 'builder') return;
+    state.activeModalScale = null;
+    state.fretboardMode = 'root';
+    state.activeVoicingPopup = null;
+    if (built.guitarQuality && !built.hasSlashBass) {
+      state.activeGuitarChord = {
+        symbol: built.symbol,
+        root: built.rootNote,
+        qualityKey: built.guitarQuality,
+        midis: built.midis,
+        roman: null,
+        source: 'builder'
+      };
+    } else {
+      state.activeGuitarChord = {
+        symbol: built.symbol,
+        root: built.rootNote,
+        qualityKey: 'maj7',
+        midis: built.midis,
+        roman: null,
+        source: 'builder'
+      };
+    }
+    renderGuitarFretboard();
+    renderVoicingPopup();
+    renderMiniPiano();
+    flashFretboardCard();
+  }
+
+  function onBuilderChanged(shouldAutoPlay) {
+    const built = buildChord(state.builder);
+    renderChordBuilder();
+    syncBuilderGuitarFretboard(built);
+    if (shouldAutoPlay && state.builder.autoPlay && state.soundEnabled) {
+      playMidiList(built.midis, 1.95, 0.030);
+    }
+  }
+
+  function renderChordBuilder() {
+    const built = buildChord(state.builder);
+
+    // Update wheel positions
+    updateWheelColumn('wheelTrackRoot', state.builder.rootIdx);
+    updateWheelColumn('wheelTrackQuality', state.builder.qualityIdx);
+    updateWheelColumn('wheelTrackBass', state.builder.bassIdx);
+
+    // Preview Bar
+    document.getElementById('builderChordSymbol').textContent = built.symbol;
+    document.getElementById('builderChordQualityKo').textContent = built.qualityNameKo;
+
+    const autoBtn = document.getElementById('builderAutoPlayToggle');
+    autoBtn.classList.toggle('is-active', state.builder.autoPlay);
+    autoBtn.setAttribute('aria-pressed', String(state.builder.autoPlay));
+
+    // Tension Multi-Select Groups
+    const availSet = new Set(built.availableTensions || []);
+    const tensionsWrap = document.getElementById('builderTensionGroups');
+    tensionsWrap.innerHTML = TENSION_GROUPS.map((grp) => {
+      const selectedId = state.builder.tensions[grp.key];
+      const chipsHtml = grp.options
+        .map((opt) => {
+          const isActive = selectedId === opt.id;
+          const isAvail = availSet.has(opt.id);
+          const cls = ['tension-chip', isAvail ? 'is-available' : '', isActive ? 'is-active' : '']
+            .filter(Boolean)
+            .join(' ');
+          return (
+            `<button type="button" class="${cls}" data-tension-group="${grp.key}" data-tension-id="${opt.id}" ` +
+            `aria-pressed="${isActive}" title="${opt.label}${isAvail ? ' (추천 텐션)' : ''}">` +
+            `${opt.label}` +
+            `</button>`
+          );
+        })
+        .join('');
+
+      return (
+        `<div class="tension-group">` +
+        `<span class="tension-group-label">${grp.title}</span>` +
+        `<div class="tension-chips-row">${chipsHtml}</div>` +
+        `</div>`
+      );
+    }).join('');
+
+    tensionsWrap.querySelectorAll('.tension-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const grp = chip.dataset.tensionGroup;
+        const id = chip.dataset.tensionId;
+        state.builder.tensions[grp] = state.builder.tensions[grp] === id ? null : id;
+        onBuilderChanged(true);
+      });
+    });
+
+    // Live Chord Tones Strip (clickable single notes!)
+    const tonesEl = document.getElementById('builderChordTones');
+    tonesEl.innerHTML = built.tones
+      .map((t, idx) =>
+        `<button type="button" class="builder-tone-chip ${t.isTension ? 'is-tension' : ''}" data-tone-idx="${idx}" title="${t.noteName} (${t.degree}) 듣기">` +
+        `<span>${t.noteName}</span>` +
+        `<span class="builder-tone-deg">${t.degree}</span>` +
+        `</button>`
+      )
+      .join('');
+
+    tonesEl.querySelectorAll('.builder-tone-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const idx = Number(chip.dataset.toneIdx);
+        const midi = built.midis[Math.min(idx, built.midis.length - 1)];
+        if (midi !== undefined && JazzAudio) {
+          JazzAudio.playNote(midi, { duration: 1.0, gain: 0.9 });
+        }
+      });
+    });
+  }
+
+  function stopProgressionPlayback(skipRender) {
+    if (progressionTimer) {
+      clearTimeout(progressionTimer);
+      progressionTimer = null;
+    }
+    const wasPlaying = state.progression.isPlaying || state.progression.activeStepIdx >= 0;
+    state.progression.isPlaying = false;
+    state.progression.activeStepIdx = -1;
+    if (wasPlaying && !skipRender) {
+      renderProgressionPad();
+    }
+  }
+
+  function startProgressionPlayback() {
+    if (!state.progression.items.length) return;
+    stopScheduledScale();
+    if (!state.soundEnabled) {
+      state.soundEnabled = true;
+      const soundBtn = document.getElementById('soundToggle');
+      const soundLabel = document.getElementById('soundToggleLabel');
+      soundBtn.classList.add('is-active');
+      soundBtn.setAttribute('aria-pressed', 'true');
+      soundLabel.textContent = '사운드 켜짐';
+      if (JazzAudio) JazzAudio.setEnabled(true);
+    }
+
+    state.progression.isPlaying = true;
+    let step = 0;
+
+    const triggerStep = () => {
+      if (!state.progression.isPlaying || !state.progression.items.length) return;
+      if (step >= state.progression.items.length) {
+        if (state.progression.loop) {
+          step = 0;
+        } else {
+          stopProgressionPlayback();
+          return;
+        }
+      }
+
+      state.progression.activeStepIdx = step;
+      renderProgressionPad();
+
+      const spec = state.progression.items[step];
+      const built = buildChord(spec);
+      const stepMs = Math.round((60000 / state.progression.bpm) * state.progression.beatsPerChord);
+      const durSec = Math.min(2.6, Math.max(0.75, (stepMs / 1000) * 1.15));
+
+      playMidiList(built.midis, durSec, 0.030);
+      step += 1;
+
+      progressionTimer = setTimeout(triggerStep, stepMs);
+    };
+
+    triggerStep();
+  }
+
+  function renderProgressionPad() {
+    const items = state.progression.items;
+    document.getElementById('progCountBadge').textContent = `${items.length} / 16`;
+
+    const playBtn = document.getElementById('progPlayBtn');
+    const playLabel = document.getElementById('progPlayLabel');
+    playBtn.classList.toggle('is-playing', state.progression.isPlaying);
+    playLabel.textContent = state.progression.isPlaying ? '정지' : '진행 재생';
+
+    const loopBtn = document.getElementById('progLoopBtn');
+    loopBtn.classList.toggle('is-active', state.progression.loop);
+    loopBtn.setAttribute('aria-pressed', String(state.progression.loop));
+
+    document.querySelectorAll('#progBeatsSwitch .seg-btn').forEach((b) => {
+      b.classList.toggle('is-active', Number(b.dataset.beats) === state.progression.beatsPerChord);
+    });
+
+    const bpmRange = document.getElementById('progBpmRange');
+    bpmRange.value = String(state.progression.bpm);
+    document.getElementById('progBpmLabel').textContent = String(state.progression.bpm);
+
+    const grid = document.getElementById('progressionGrid');
+    const slotsHtml = items
+      .map((spec, idx) => {
+        const built = buildChord(spec);
+        const isPlaying = state.progression.isPlaying && state.progression.activeStepIdx === idx;
+        return (
+          `<div class="prog-slot-card ${isPlaying ? 'is-playing' : ''}" data-prog-idx="${idx}" tabindex="0" role="button" title="${built.symbol} 불러오기 및 듣기">` +
+          `<span class="prog-slot-num">${idx + 1}</span>` +
+          `<button type="button" class="prog-slot-remove" data-remove-idx="${idx}" title="삭제" aria-label="${built.symbol} 삭제">✕</button>` +
+          `<span class="prog-slot-symbol">${built.symbol}</span>` +
+          `<span class="prog-slot-sub">${built.tones.map((t) => t.noteName).slice(0, 4).join('·')}</span>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    const addSlotHtml = items.length < 16
+      ? `<button type="button" class="prog-add-slot" id="progInlineAddBtn" title="현재 조합된 코드를 진행에 추가">` +
+        `<span>+ 추가</span>` +
+        `</button>`
+      : '';
+
+    grid.innerHTML = slotsHtml + addSlotHtml;
+
+    grid.querySelectorAll('.prog-slot-card').forEach((card) => {
+      const loadAndPlay = () => {
+        const idx = Number(card.dataset.progIdx);
+        const spec = state.progression.items[idx];
+        if (!spec) return;
+        stopProgressionPlayback();
+        state.builder.rootIdx = spec.rootIdx;
+        state.builder.qualityIdx = spec.qualityIdx;
+        state.builder.tensions = cloneBuilderSpec(spec).tensions;
+        state.builder.bassIdx = spec.bassIdx || 0;
+        const built = buildChord(state.builder);
+        renderChordBuilder();
+        syncBuilderGuitarFretboard(built);
+        playMidiList(built.midis, 1.95, 0.030);
+      };
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.prog-slot-remove')) return;
+        loadAndPlay();
+      });
+
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          loadAndPlay();
+        }
+      });
+    });
+
+    grid.querySelectorAll('.prog-slot-remove').forEach((rmBtn) => {
+      rmBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(rmBtn.dataset.removeIdx);
+        stopProgressionPlayback(true);
+        state.progression.items.splice(idx, 1);
+        renderProgressionPad();
+      });
+    });
+
+    const inlineAdd = document.getElementById('progInlineAddBtn');
+    if (inlineAdd) {
+      inlineAdd.addEventListener('click', () => {
+        addCurrentBuilderToProgression();
+      });
+    }
+  }
+
+  function addCurrentBuilderToProgression() {
+    if (state.progression.items.length >= 16) return;
+    state.progression.items.push(cloneBuilderSpec(state.builder));
+    renderProgressionPad();
+  }
+
   function setActiveTab(tabName) {
-    state.activeTab = tabName === 'modal' ? 'modal' : 'diatonic';
+    const next = ['diatonic', 'modal', 'builder'].includes(tabName) ? tabName : 'diatonic';
+    if (state.activeTab === 'modal' && next !== 'modal' && state.activeModalScale) {
+      state.activeModalScale = null;
+      renderMiniPiano();
+    }
+    if (state.activeTab === 'builder' && next !== 'builder') {
+      stopProgressionPlayback();
+      if (state.activeGuitarChord && state.activeGuitarChord.source === 'builder') {
+        state.activeGuitarChord = null;
+        state.activeVoicingPopup = null;
+        renderGuitarFretboard();
+        renderVoicingPopup();
+        renderMiniPiano();
+      }
+    }
+    state.activeTab = next;
     try {
       sessionStorage.setItem('cof_active_tab', state.activeTab);
     } catch (_) {
       // ignore storage errors
     }
     renderTabState();
+    if (next === 'builder') {
+      const built = buildChord(state.builder);
+      syncBuilderGuitarFretboard(built);
+    }
   }
 
   // =========================================================================
@@ -1058,8 +1903,11 @@
 
     state.positionIndex = nextPos;
     state.mode = nextMode;
+    state.fretboardMode = 'root';
     state.selectedChordDegree = null;
     state.selectedModalCellKey = null;
+    state.activeModalScale = null;
+    state.activeSecondaryKey = null;
     state.activeGuitarChord = null;
     state.activeVoicingPopup = null;
 
@@ -1069,6 +1917,7 @@
     }
 
     renderAll();
+    flashFretboardCard();
 
     if (shouldPlayTonicChord) {
       const variant = getActiveVariant();
@@ -1089,10 +1938,13 @@
       state.variantByPos[posIndex] = state.variantByPos[posIndex] === 0 ? 1 : 0;
     }
 
+    state.activeModalScale = null;
+
     if (state.positionIndex !== posIndex) {
       state.positionIndex = posIndex;
       state.selectedChordDegree = null;
       state.selectedModalCellKey = null;
+      state.activeSecondaryKey = null;
       state.activeGuitarChord = null;
       state.activeVoicingPopup = null;
     }
@@ -1110,12 +1962,33 @@
     renderWheel();
     renderInspector();
     renderModalDiatonicPanel();
+    renderChordBuilder();
+    renderProgressionPad();
     renderGuitarFretboard();
     renderVoicingPopup();
+    renderMiniPiano();
     updateEnharmonicChips();
   }
 
   function bindGlobalControls() {
+    // Enlarged Circle of Fifths Modal
+    const wheelMaxBtn = document.getElementById('wheelMaximizeBtn');
+    const wheelModal = document.getElementById('wheelModal');
+    const wheelModalCloseBtn = document.getElementById('wheelModalCloseBtn');
+    if (wheelMaxBtn) {
+      wheelMaxBtn.addEventListener('click', openWheelModal);
+    }
+    if (wheelModalCloseBtn) {
+      wheelModalCloseBtn.addEventListener('click', closeWheelModal);
+    }
+    if (wheelModal) {
+      wheelModal.addEventListener('click', (e) => {
+        if (e.target === wheelModal) {
+          closeWheelModal();
+        }
+      });
+    }
+
     // Sound Toggle
     const soundBtn = document.getElementById('soundToggle');
     const soundLabel = document.getElementById('soundToggleLabel');
@@ -1130,10 +2003,80 @@
       if (!state.soundEnabled) stopScheduledScale();
     });
 
-    // Top Header Modal Diatonic Chords Toggle
+    // Top Header Modal Diatonic Chords & Chord Builder Toggles
     document.getElementById('headerModalToggle').addEventListener('click', () => {
       const nextTab = state.activeTab === 'modal' ? 'diatonic' : 'modal';
       setActiveTab(nextTab);
+    });
+
+    document.getElementById('headerBuilderToggle').addEventListener('click', () => {
+      const nextTab = state.activeTab === 'builder' ? 'diatonic' : 'builder';
+      setActiveTab(nextTab);
+    });
+
+    // Chord Builder Controls
+    document.getElementById('builderAutoPlayToggle').addEventListener('click', () => {
+      state.builder.autoPlay = !state.builder.autoPlay;
+      renderChordBuilder();
+    });
+
+    document.getElementById('builderResetBtn').addEventListener('click', () => {
+      state.builder.rootIdx = 0;
+      state.builder.qualityIdx = 9; // Δ7
+      state.builder.tensions = { ninth: null, eleventh: null, thirteenth: null };
+      state.builder.bassIdx = 0;
+      onBuilderChanged(true);
+    });
+
+    document.getElementById('builderPlayBtn').addEventListener('click', () => {
+      const built = buildChord(state.builder);
+      playMidiList(built.midis, 1.95, 0.030);
+    });
+
+    document.getElementById('builderAddProgBtn').addEventListener('click', () => {
+      addCurrentBuilderToProgression();
+    });
+
+    // Progression Pad Controls
+    document.querySelectorAll('.prog-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = PROGRESSION_PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        stopProgressionPlayback(true);
+        state.progression.items = preset.items.map(cloneBuilderSpec);
+        renderProgressionPad();
+      });
+    });
+
+    document.getElementById('progClearBtn').addEventListener('click', () => {
+      stopProgressionPlayback(true);
+      state.progression.items = [];
+      renderProgressionPad();
+    });
+
+    document.getElementById('progPlayBtn').addEventListener('click', () => {
+      if (state.progression.isPlaying) {
+        stopProgressionPlayback();
+      } else {
+        startProgressionPlayback();
+      }
+    });
+
+    document.getElementById('progLoopBtn').addEventListener('click', () => {
+      state.progression.loop = !state.progression.loop;
+      renderProgressionPad();
+    });
+
+    document.getElementById('progBeatsSwitch').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || !btn.dataset.beats) return;
+      state.progression.beatsPerChord = Number(btn.dataset.beats);
+      renderProgressionPad();
+    });
+
+    document.getElementById('progBpmRange').addEventListener('input', (e) => {
+      state.progression.bpm = Number(e.target.value);
+      document.getElementById('progBpmLabel').textContent = String(state.progression.bpm);
     });
 
     // Right Panel Switcher Tabs
@@ -1148,10 +2091,17 @@
       selectKey(state.positionIndex, 'major', true);
     });
 
-    // Relative Major/Minor jump
-    document.getElementById('relativeJumpBtn').addEventListener('click', () => {
-      const nextMode = state.mode === 'major' ? 'minor' : 'major';
-      selectKey(state.positionIndex, nextMode, true);
+    // Fixed-position Major / Relative Minor toggles
+    document.getElementById('modeBtnMajor').addEventListener('click', () => {
+      if (state.mode !== 'major') {
+        selectKey(state.positionIndex, 'major', true);
+      }
+    });
+
+    document.getElementById('modeBtnMinor').addEventListener('click', () => {
+      if (state.mode !== 'minor') {
+        selectKey(state.positionIndex, 'minor', true);
+      }
     });
 
     // Play Scale button
@@ -1181,6 +2131,8 @@
       if (!btn || !btn.dataset.minorType) return;
       state.minorType = btn.dataset.minorType;
       state.selectedChordDegree = null;
+      state.activeModalScale = null;
+      state.activeSecondaryKey = null;
       state.activeGuitarChord = null;
       state.activeVoicingPopup = null;
       renderAll();
@@ -1191,6 +2143,8 @@
       const btn = e.target.closest('.seg-btn');
       if (!btn || !btn.dataset.chordType) return;
       state.chordType = btn.dataset.chordType;
+      state.activeModalScale = null;
+      state.activeSecondaryKey = null;
       state.activeGuitarChord = null;
       state.activeVoicingPopup = null;
       document.querySelectorAll('#chordTypeSwitch .seg-btn').forEach((b) => {
@@ -1199,13 +2153,18 @@
       renderAll();
     });
 
-    // Close Fretboard Explorer card
-    document.getElementById('closeFretboardBtn').addEventListener('click', () => {
-      state.activeGuitarChord = null;
-      state.activeVoicingPopup = null;
-      state.selectedChordDegree = null;
-      state.selectedModalCellKey = null;
-      renderAll();
+    // Dual-Mode Guitar Fretboard Toggle ('root' | 'scale')
+    document.getElementById('fretboardModeSwitch').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || !btn.dataset.fbMode) return;
+      state.fretboardMode = btn.dataset.fbMode;
+      state.activeModalScale = null;
+      if (state.fretboardMode === 'scale') {
+        state.activeVoicingPopup = null;
+      }
+      renderGuitarFretboard();
+      renderVoicingPopup();
+      renderMiniPiano();
     });
 
     // Dismiss voicing popup on outside click, Escape key, or viewport resize
@@ -1216,6 +2175,7 @@
       state.activeVoicingPopup = null;
       renderGuitarFretboard();
       renderVoicingPopup();
+      renderMiniPiano();
     });
 
     window.addEventListener('resize', () => {
@@ -1223,15 +2183,21 @@
       state.activeVoicingPopup = null;
       renderGuitarFretboard();
       renderVoicingPopup();
+      renderMiniPiano();
     });
 
     // Keyboard shortcuts: Left/Right arrows rotate around the Circle of Fifths, Up/Down toggle Major/Minor
     document.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'Escape' && state.isWheelModalOpen) {
+        closeWheelModal();
+        return;
+      }
       if (e.key === 'Escape' && state.activeVoicingPopup) {
         state.activeVoicingPopup = null;
         renderGuitarFretboard();
         renderVoicingPopup();
+        renderMiniPiano();
         return;
       }
       if (e.key === 'ArrowRight') {
@@ -1254,6 +2220,7 @@
   // Init
   // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
+    initWheelPickers();
     bindGlobalControls();
     renderAll();
   });

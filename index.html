@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>화성학 5도권 · Circle of Fifths</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -21,6 +21,16 @@
       </div>
 
       <div class="top-controls">
+        <button id="headerBuilderToggle" class="icon-pill builder-shortcut-pill" type="button" title="코드 빌더 · 진행 패드 열기/전환">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="3"></circle>
+            <line x1="12" y1="3" x2="12" y2="6"></line>
+            <line x1="12" y1="18" x2="12" y2="21"></line>
+          </svg>
+          <span>코드 빌더</span>
+        </button>
+
         <button id="headerModalToggle" class="icon-pill modal-shortcut-pill" type="button" title="모달 다이아토닉 코드 표 열기/전환">
           <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="2.5"></rect>
@@ -47,6 +57,25 @@
       <!-- Left: Interactive Circle of Fifths Wheel -->
       <section class="wheel-stage" aria-label="5도권 인터랙티브 휠">
         <div class="wheel-card">
+          <div class="wheel-max-wrap">
+            <button
+              type="button"
+              class="wheel-max-btn"
+              id="wheelMaximizeBtn"
+              aria-label="Maximize"
+              aria-haspopup="dialog"
+              aria-controls="wheelModal"
+            >
+              <svg class="wheel-max-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+            </button>
+            <span class="wheel-max-tooltip" aria-hidden="true">Maximize</span>
+          </div>
+
           <div class="wheel-svg-wrap" id="wheelContainer">
             <!-- SVG Circle of Fifths rendered dynamically by app.js -->
           </div>
@@ -80,20 +109,34 @@
           </div>
         </div>
 
-        <!-- Stage 1: Horizontal Guitar Root-Explorer Fretboard (0~14 frets) -->
-        <div class="panel-card guitar-fretboard-card hidden" id="guitarFretboardCard" aria-label="기타 근음 탐색 지판">
+        <!-- Stage 1: Always-Visible Dual-Mode Horizontal Guitar Fretboard (0~14 frets) -->
+        <div class="panel-card guitar-fretboard-card" id="guitarFretboardCard" aria-label="기타 지판 탐색기">
           <div class="guitar-card-header">
             <div class="guitar-card-title-group">
               <span class="guitar-chord-pill" id="guitarChordBadge">C</span>
               <div>
-                <h3 class="guitar-card-title">기타 근음 탐색 지판 <span class="card-en">0–14 Fret</span></h3>
+                <h3 class="guitar-card-title">기타 지판 <span class="card-en">0–14 Fret</span></h3>
                 <p class="guitar-card-sub" id="guitarFretboardSub">6·5·4번줄 근음(R)을 클릭해 보이싱 운지를 확인하세요</p>
               </div>
             </div>
-            <button type="button" class="guitar-close-btn" id="closeFretboardBtn" title="지판 닫기" aria-label="지판 닫기">✕</button>
+            <div class="segmented-control compact" id="fretboardModeSwitch" aria-label="지판 표시 모드">
+              <button type="button" class="seg-btn is-active" data-fb-mode="root">근음 · 보이싱</button>
+              <button type="button" class="seg-btn" data-fb-mode="scale">스케일 지판</button>
+            </div>
           </div>
           <div class="guitar-fretboard-wrap" id="guitarFretboardWrap">
             <!-- Horizontal 0–14 Fretboard SVG rendered by app.js -->
+          </div>
+        </div>
+
+        <!-- 2-Octave Mini Piano Keyboard (C3–B4) -->
+        <div class="panel-card mini-piano-card" id="miniPianoCard" aria-label="2옥타브 미니 피아노 건반">
+          <div class="mini-piano-header">
+            <h3 class="guitar-card-title">미니 피아노 건반 <span class="card-en">C3–B4</span></h3>
+            <span class="mini-piano-status" id="miniPianoStatus">C Major 스케일 표시 중</span>
+          </div>
+          <div class="mini-piano-wrap" id="miniPianoWrap">
+            <!-- 2-Octave Piano SVG rendered by app.js -->
           </div>
         </div>
       </section>
@@ -109,6 +152,9 @@
             Modal Diatonic Chords
             <span class="tab-major-tag">Major 전용</span>
           </button>
+          <button type="button" class="panel-tab" role="tab" aria-selected="false" data-panel-tab="builder" id="tabBtnBuilder">
+            코드 빌더 · 진행
+          </button>
         </div>
 
         <!-- TAB 1: Original Diatonic & Key Signature Inspector -->
@@ -117,10 +163,12 @@
           <div class="panel-card key-hero" id="keyHeroCard">
             <div class="key-hero-top">
               <div>
-                <div class="key-badges">
-                  <span class="mode-badge" id="modeBadge">장조 · Major</span>
-                  <button type="button" class="relative-jump-btn" id="relativeJumpBtn" title="나란한 조로 전환">
-                    나란한단조 Am ↗
+                <div class="key-badges" role="group" aria-label="장조 및 나란한단조 전환">
+                  <button type="button" class="mode-toggle-pill is-active" id="modeBtnMajor" aria-pressed="true">
+                    장조 · C
+                  </button>
+                  <button type="button" class="mode-toggle-pill" id="modeBtnMinor" aria-pressed="false">
+                    나란한단조 · Am
                   </button>
                 </div>
                 <div class="key-title-row">
@@ -148,55 +196,91 @@
                 <button type="button" class="seg-btn" data-minor-type="harmonic">화성단음계</button>
               </div>
             </div>
+
+            <!-- Related Keys Quick Jump -->
+            <div class="related-keys-bar" id="relatedKeysBar" aria-label="근친조 빠른 이동"></div>
           </div>
 
-          <!-- 2. Key Signature & Staff Card -->
-          <div class="panel-card">
-            <div class="card-header">
-              <h3 class="card-title">조표 <span class="card-en">Key Signature</span></h3>
-              <span class="sig-count-pill" id="sigCountPill">조표 없음</span>
-            </div>
+          <!-- Row 2: Key Signature & Staff | Scale Notes & Quick Progressions -->
+          <div class="diatonic-row-grid">
+            <!-- 2. Key Signature & Staff Card -->
+            <div class="panel-card">
+              <div class="card-header">
+                <h3 class="card-title">조표 <span class="card-en">Key Signature</span></h3>
+                <span class="sig-count-pill" id="sigCountPill">조표 없음</span>
+              </div>
 
-            <div class="staff-box" id="detailStaffBox">
-              <!-- Detailed SVG Staff rendered here -->
-            </div>
+              <div class="staff-box" id="detailStaffBox">
+                <!-- Detailed SVG Staff rendered here -->
+              </div>
 
-            <div class="accidental-list" id="accidentalList">
-              <!-- Ordered accidental chips rendered here -->
-            </div>
-          </div>
-
-          <!-- 3. Scale Notes Card -->
-          <div class="panel-card">
-            <div class="card-header">
-              <h3 class="card-title">구성음 <span class="card-en">Scale Notes</span></h3>
-              <span class="card-hint" id="scaleHint">음을 클릭해 들어보세요</span>
-            </div>
-
-            <div class="scale-notes-grid" id="scaleNotesGrid" role="list">
-              <!-- 7 scale note buttons rendered here -->
-            </div>
-          </div>
-
-          <!-- 4. Diatonic Chords Card -->
-          <div class="panel-card chords-card">
-            <div class="card-header">
-              <h3 class="card-title">다이아토닉 코드 <span class="card-en" id="diatonicRangeLabel">I ~ vii°</span></h3>
-              <div class="segmented-control compact" id="chordTypeSwitch">
-                <button type="button" class="seg-btn is-active" data-chord-type="triad">3화음</button>
-                <button type="button" class="seg-btn" data-chord-type="seventh">7화음</button>
+              <div class="accidental-list" id="accidentalList">
+                <!-- Ordered accidental chips rendered here -->
               </div>
             </div>
 
-            <div class="chords-list" id="chordsList">
-              <!-- 7 diatonic chord rows rendered here -->
+            <!-- 3. Scale Notes & Auto-Transposed Quick Progressions Card -->
+            <div class="panel-card scale-and-prog-card">
+              <div class="card-header">
+                <h3 class="card-title">구성음 <span class="card-en">Scale Notes</span></h3>
+                <span class="card-hint" id="scaleHint">음을 클릭해 들어보세요</span>
+              </div>
+
+              <div class="scale-notes-grid" id="scaleNotesGrid" role="list">
+                <!-- 7 scale note buttons rendered here -->
+              </div>
+
+              <div class="quick-progs-section">
+                <div class="quick-progs-head">
+                  <span class="quick-progs-title">대표 코드 진행 <span class="card-en">자동 이조</span></span>
+                </div>
+                <div class="quick-progs-list" id="quickProgsList">
+                  <!-- Populated dynamically by app.js -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 3: Diatonic Chords | Secondary Dominants & Tritone Subs -->
+          <div class="diatonic-row-grid">
+            <!-- 4. Diatonic Chords Card -->
+            <div class="panel-card chords-card">
+              <div class="card-header">
+                <h3 class="card-title">다이아토닉 코드 <span class="card-en" id="diatonicRangeLabel">I ~ vii°</span></h3>
+                <div class="segmented-control compact" id="chordTypeSwitch">
+                  <button type="button" class="seg-btn is-active" data-chord-type="triad">3화음</button>
+                  <button type="button" class="seg-btn" data-chord-type="seventh">7화음</button>
+                </div>
+              </div>
+
+              <div class="chords-list" id="chordsList">
+                <!-- 7 diatonic chord rows rendered here -->
+              </div>
+
+              <div class="chords-legend">
+                <span class="func-pill func-T">T 토닉</span>
+                <span class="func-pill func-SD">SD 서브도미넌트</span>
+                <span class="func-pill func-D">D 도미넌트</span>
+                <span class="chords-tip">클릭 시 화음 재생 · 지판/건반 연동</span>
+              </div>
             </div>
 
-            <div class="chords-legend">
-              <span class="func-pill func-T">T 토닉</span>
-              <span class="func-pill func-SD">SD 서브도미넌트</span>
-              <span class="func-pill func-D">D 도미넌트</span>
-              <span class="chords-tip">클릭 시 화음 재생 · 구성음 강조</span>
+            <!-- 5. Secondary Dominants & Tritone Substitutes Card -->
+            <div class="panel-card sec-dom-card" id="secondaryDominantsCard">
+              <div class="card-header">
+                <h3 class="card-title">세컨더리 도미넌트 <span class="card-en">& 대리코드</span></h3>
+                <span class="card-hint">V7/x · SubV7</span>
+              </div>
+
+              <div class="sec-dom-list" id="secDomList">
+                <!-- Populated dynamically by app.js -->
+              </div>
+
+              <div class="chords-legend">
+                <span class="sec-legend-chip is-dom">V7/x 세컨더리</span>
+                <span class="sec-legend-chip is-sub">SubV7 트라이톤 대리</span>
+                <span class="chords-tip">클릭 시 도미넌트7 재생</span>
+              </div>
             </div>
           </div>
         </div>
@@ -209,7 +293,7 @@
                 <h2 class="modal-chart-title">Modal Diatonic Chords</h2>
                 <span class="modal-key-badge" id="modalKeyBadge">1도(I) 기준: C Major (다장조)</span>
               </div>
-              <span class="modal-click-hint" id="modalClickHint">셀 클릭: 7화음 재생 · 모드명 클릭: 연속 재생</span>
+              <span class="modal-click-hint" id="modalClickHint">셀 클릭: 7화음 재생 · 모드명 클릭: 스케일 건반 표시</span>
             </div>
 
             <!-- Minor-Key Disabled Notice (shown only when an inner Minor key is clicked) -->
@@ -335,6 +419,144 @@
             </div>
           </div>
         </div>
+
+        <!-- TAB 3: Wheel-Picker Chord Builder & Progression Pad -->
+        <div class="tab-view hidden" id="builderTabView" role="tabpanel" aria-labelledby="tabBtnBuilder">
+          <!-- Card 1: Wheel-Picker Chord Builder -->
+          <div class="panel-card chord-builder-card" id="chordBuilderCard">
+            <div class="builder-header">
+              <div class="builder-title-group">
+                <h2 class="builder-title">코드 빌더 <span class="card-en">Wheel Picker</span></h2>
+                <span class="builder-subtitle">휠을 돌려 코드·텐션을 조합하고 재즈 기타 사운드로 바로 들어보세요</span>
+              </div>
+              <div class="builder-header-controls">
+                <button type="button" class="builder-toggle-pill is-active" id="builderAutoPlayToggle" aria-pressed="true" title="휠이나 텐션 변경 시 자동 미리듣기">
+                  변경 시 자동 재생
+                </button>
+                <button type="button" class="builder-reset-btn" id="builderResetBtn" title="CΔ7 기본 상태로 초기화">
+                  초기화
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Chord Preview Bar -->
+            <div class="builder-preview-bar">
+              <div class="builder-preview-info">
+                <span class="builder-symbol-lg" id="builderChordSymbol">CΔ7</span>
+                <span class="builder-quality-ko" id="builderChordQualityKo">메이저 세븐스</span>
+              </div>
+              <div class="builder-preview-actions">
+                <button type="button" class="play-scale-btn" id="builderPlayBtn" title="현재 조합된 코드 듣기">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.6-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/>
+                  </svg>
+                  <span>듣기</span>
+                </button>
+                <button type="button" class="builder-add-btn" id="builderAddProgBtn" title="코드 진행 패드에 추가">
+                  + 진행에 추가
+                </button>
+              </div>
+            </div>
+
+            <!-- 3-Column Wheel Pickers -->
+            <div class="wheel-pickers-grid" aria-label="코드 조합 휠 피커">
+              <div class="wheel-picker-col" id="wheelColRoot">
+                <div class="wheel-col-label">근음 <span class="card-en">Root</span></div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="root:-1" aria-label="이전 근음">▲</button>
+                <div class="wheel-viewport" data-wheel-kind="root" id="wheelViewportRoot" tabindex="0" aria-label="근음 휠">
+                  <div class="wheel-center-band" aria-hidden="true"></div>
+                  <div class="wheel-track" id="wheelTrackRoot"></div>
+                </div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="root:1" aria-label="다음 근음">▼</button>
+              </div>
+
+              <div class="wheel-picker-col" id="wheelColQuality">
+                <div class="wheel-col-label">퀄리티 <span class="card-en">Quality</span></div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="quality:-1" aria-label="이전 퀄리티">▲</button>
+                <div class="wheel-viewport" data-wheel-kind="quality" id="wheelViewportQuality" tabindex="0" aria-label="퀄리티 휠">
+                  <div class="wheel-center-band" aria-hidden="true"></div>
+                  <div class="wheel-track" id="wheelTrackQuality"></div>
+                </div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="quality:1" aria-label="다음 퀄리티">▼</button>
+              </div>
+
+              <div class="wheel-picker-col" id="wheelColBass">
+                <div class="wheel-col-label">베이스 <span class="card-en">Slash</span></div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="bass:-1" aria-label="이전 베이스">▲</button>
+                <div class="wheel-viewport" data-wheel-kind="bass" id="wheelViewportBass" tabindex="0" aria-label="슬래시 베이스 휠">
+                  <div class="wheel-center-band" aria-hidden="true"></div>
+                  <div class="wheel-track" id="wheelTrackBass"></div>
+                </div>
+                <button type="button" class="wheel-step-btn" data-wheel-step="bass:1" aria-label="다음 베이스">▼</button>
+              </div>
+            </div>
+
+            <!-- Multi-Select Tension Chips -->
+            <div class="tensions-section">
+              <div class="tensions-section-head">
+                <span class="tensions-section-title">텐션 선택 <span class="card-en">Tensions (중복 선택 가능)</span></span>
+                <span class="tensions-avail-legend"><i class="avail-dot"></i>추천 텐션 (Available)</span>
+              </div>
+              <div class="tension-groups-wrap" id="builderTensionGroups">
+                <!-- Populated dynamically by app.js -->
+              </div>
+            </div>
+
+            <!-- Live Chord Tones Strip -->
+            <div class="builder-tones-section">
+              <span class="builder-tones-label">구성음</span>
+              <div class="builder-tones-list" id="builderChordTones">
+                <!-- Populated dynamically by app.js -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Chord Progression Pad -->
+          <div class="panel-card progression-card" id="progressionPadCard">
+            <div class="progression-header">
+              <div class="prog-title-group">
+                <h3 class="card-title">코드 진행 패드 <span class="card-en" id="progCountBadge">4 / 16</span></h3>
+              </div>
+              <div class="prog-presets" aria-label="프리셋 코드 진행">
+                <span class="prog-preset-label">프리셋</span>
+                <button type="button" class="prog-preset-btn" data-preset="ii-v-i">II–V–I</button>
+                <button type="button" class="prog-preset-btn" data-preset="minor-ii-v-i">Minor II–V–i</button>
+                <button type="button" class="prog-preset-btn" data-preset="dorian-modal">Modal</button>
+                <button type="button" class="prog-clear-btn" id="progClearBtn">비우기</button>
+              </div>
+            </div>
+
+            <!-- Transport Controls -->
+            <div class="prog-transport">
+              <button type="button" class="prog-play-btn" id="progPlayBtn">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.6-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/>
+                </svg>
+                <span id="progPlayLabel">진행 재생</span>
+              </button>
+
+              <button type="button" class="builder-toggle-pill is-active" id="progLoopBtn" aria-pressed="true" title="반복 재생 켜기/끄기">
+                반복 (Loop)
+              </button>
+
+              <div class="segmented-control compact" id="progBeatsSwitch" aria-label="코드당 박자">
+                <button type="button" class="seg-btn is-active" data-beats="2">2박</button>
+                <button type="button" class="seg-btn" data-beats="4">4박</button>
+              </div>
+
+              <label class="prog-bpm-control" for="progBpmRange">
+                <span class="prog-bpm-title">BPM</span>
+                <input type="range" id="progBpmRange" min="60" max="160" step="2" value="96" />
+                <span class="prog-bpm-val" id="progBpmLabel">96</span>
+              </label>
+            </div>
+
+            <!-- Chord Sequence Grid -->
+            <div class="prog-grid" id="progressionGrid">
+              <!-- Populated dynamically by app.js -->
+            </div>
+          </div>
+        </div>
       </aside>
     </main>
   </div>
@@ -342,11 +564,56 @@
   <!-- Stage 2: Floating Horizontal Guitar Voicing Diagram Popup -->
   <div class="voicing-popup hidden" id="voicingPopup" role="dialog" aria-modal="false" aria-label="기타 코드 보이싱 다이어그램"></div>
 
-  <script src="music-data.js"></script>
-  <script src="staff-svg.js"></script>
-  <script src="guitar-voicings.js"></script>
-  <script src="sounds/jazz-guitar/samples-bundle.js"></script>
-  <script src="jazz-audio.js"></script>
-  <script src="app.js"></script>
+  <!-- Enlarged Circle of Fifths Modal -->
+  <div class="wheel-modal hidden" id="wheelModal" role="dialog" aria-modal="true" aria-label="5도권 원형 휠 확대 보기">
+    <div class="wheel-modal-dialog">
+      <button type="button" class="wheel-modal-close" id="wheelModalCloseBtn" aria-label="닫기" title="닫기 (ESC)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="wheel-modal-svg-wrap" id="wheelModalContainer">
+        <!-- Enlarged SVG Circle of Fifths rendered dynamically by app.js -->
+      </div>
+
+      <div class="wheel-footer wheel-modal-footer">
+        <div class="wheel-legend">
+          <span class="legend-item">
+            <i class="legend-swatch swatch-staff"></i>
+            조표 악보
+          </span>
+          <span class="legend-item">
+            <i class="legend-swatch swatch-major"></i>
+            바깥쪽: 장조 (Major)
+          </span>
+          <span class="legend-item">
+            <i class="legend-swatch swatch-minor"></i>
+            안쪽: 나란한단조 (Minor)
+          </span>
+          <span class="legend-item">
+            <i class="legend-swatch swatch-diatonic"></i>
+            다이아토닉 패밀리
+          </span>
+        </div>
+
+        <div class="enharmonic-bar" aria-label="이명동음 조 선택 (확대 보기)">
+          <span class="enharmonic-label">이명동음</span>
+          <button type="button" class="enh-chip" data-pos="5">B / C♭</button>
+          <button type="button" class="enh-chip" data-pos="6">F♯ / G♭</button>
+          <button type="button" class="enh-chip" data-pos="7">D♭ / C♯</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="music-data.js?v=8"></script>
+  <script src="staff-svg.js?v=8"></script>
+  <script src="guitar-voicings.js?v=8"></script>
+  <script src="sounds/jazz-guitar/samples-bundle.js?v=8"></script>
+  <script src="jazz-audio.js?v=8"></script>
+  <script src="chord-builder.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

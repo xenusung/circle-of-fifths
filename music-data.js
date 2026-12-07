@@ -509,10 +509,13 @@
         };
       });
 
+      const scaleNotes = cells.map((c) => c.root);
+
       return {
         id: row.id,
         title: row.title,
         sub: row.sub,
+        scaleNotes,
         cells
       };
     });
@@ -641,6 +644,145 @@
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
+  const PC_SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const PC_FLAT_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+  function pcToChordRoot(pc, preferFlat) {
+    const mod = ((pc % 12) + 12) % 12;
+    return (preferFlat ? PC_FLAT_NAMES : PC_SHARP_NAMES)[mod];
+  }
+
+  function buildVoicingFromRootPc(rootPc, intervals) {
+    let rootMidi = 48 + (((rootPc % 12) + 12) % 12);
+    if (rootMidi > 58) rootMidi -= 12;
+    return intervals.map((semi) => rootMidi + semi);
+  }
+
+  /**
+   * Compute Secondary Dominants (V7/x) and Tritone Substitutes (SubV7 / ♭II7)
+   * for the active Major or Minor key.
+   */
+  function getSecondaryDominants(variant, mode) {
+    const isMajor = mode === 'major';
+    const scale = isMajor
+      ? variant.majorScale
+      : getScaleNotes(variant, 'minor', 'natural');
+    const preferFlat = variant.accidentalType === 'flat';
+    const domIntervals = [0, 4, 7, 10];
+
+    const targets = isMajor
+      ? [
+          { id: 'I', roman: 'SubV7/I', targetIdx: 0, targetLabel: `${scale[0]} (I)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'ii', roman: 'V7/ii', targetIdx: 1, targetLabel: `${scale[1]}m (ii)`, includePrimary: true },
+          { id: 'iii', roman: 'V7/iii', targetIdx: 2, targetLabel: `${scale[2]}m (iii)`, includePrimary: true },
+          { id: 'IV', roman: 'V7/IV', targetIdx: 3, targetLabel: `${scale[3]} (IV)`, includePrimary: true },
+          { id: 'V', roman: 'V7/V', targetIdx: 4, targetLabel: `${scale[4]} (V)`, includePrimary: true },
+          { id: 'vi', roman: 'V7/vi', targetIdx: 5, targetLabel: `${scale[5]}m (vi)`, includePrimary: true }
+        ]
+      : [
+          { id: 'i', roman: 'SubV7/i', targetIdx: 0, targetLabel: `${scale[0]}m (i)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'III', roman: 'V7/III', targetIdx: 2, targetLabel: `${scale[2]} (III)`, includePrimary: true },
+          { id: 'iv', roman: 'V7/iv', targetIdx: 3, targetLabel: `${scale[3]}m (iv)`, includePrimary: true },
+          { id: 'v', roman: 'V7/v', targetIdx: 4, targetLabel: `${scale[4]}m (v)`, includePrimary: true },
+          { id: 'VI', roman: 'V7/VI', targetIdx: 5, targetLabel: `${scale[5]} (VI)`, includePrimary: true },
+          { id: 'VII', roman: 'V7/VII', targetIdx: 6, targetLabel: `${scale[6]} (VII)`, includePrimary: true }
+        ];
+
+    return targets.map((t) => {
+      const targetPc = noteToPitchClass(scale[t.targetIdx]);
+      const domPc = (targetPc + 7) % 12;
+      const subPc = (targetPc + 1) % 12;
+
+      const domRoot = pcToChordRoot(domPc, preferFlat);
+      const subRoot = pcToChordRoot(subPc, true); // ♭II7 always uses flat spelling
+
+      return {
+        id: t.id,
+        roman: t.roman,
+        targetLabel: t.targetLabel,
+        includePrimary: t.includePrimary,
+        domRoot,
+        domPc,
+        domSymbol: `${domRoot}7`,
+        domMidis: buildVoicingFromRootPc(domPc, domIntervals),
+        subRoot,
+        subPc,
+        subSymbol: `${subRoot}7`,
+        subMidis: buildVoicingFromRootPc(subPc, domIntervals)
+      };
+    });
+  }
+
+  /**
+   * Compute 3 auto-transposed 4-chord progressions for the active Major or Minor key.
+   */
+  function getKeyQuickProgressions(variant, mode) {
+    const isMajor = mode === 'major';
+    const scale = isMajor
+      ? variant.majorScale
+      : getScaleNotes(variant, 'minor', 'natural');
+
+    const QUALITY_SPECS = {
+      maj: { suffix: '', intervals: [0, 4, 7] },
+      min: { suffix: 'm', intervals: [0, 3, 7] },
+      maj7: { suffix: 'Δ7', intervals: [0, 4, 7, 11] },
+      m7: { suffix: 'm7', intervals: [0, 3, 7, 10] },
+      '7': { suffix: '7', intervals: [0, 4, 7, 10] },
+      m7b5: { suffix: 'm7(♭5)', intervals: [0, 3, 6, 10] }
+    };
+
+    const makeChord = (degIdx, qualityId) => {
+      const rootNote = scale[degIdx];
+      const rootPc = noteToPitchClass(rootNote);
+      const qSpec = QUALITY_SPECS[qualityId] || QUALITY_SPECS.maj7;
+      return {
+        symbol: `${rootNote}${qSpec.suffix}`,
+        rootNote,
+        rootPc,
+        qualityId,
+        midis: buildVoicingFromRootPc(rootPc, qSpec.intervals)
+      };
+    };
+
+    if (isMajor) {
+      return [
+        {
+          id: 'maj-ii-v-i',
+          title: 'II–V–I (재즈)',
+          chords: [makeChord(1, 'm7'), makeChord(4, '7'), makeChord(0, 'maj7'), makeChord(5, 'm7')]
+        },
+        {
+          id: 'maj-turnaround',
+          title: 'I–vi–IV–V (스탠다드)',
+          chords: [makeChord(0, 'maj7'), makeChord(5, 'm7'), makeChord(3, 'maj7'), makeChord(4, '7')]
+        },
+        {
+          id: 'maj-pop',
+          title: 'I–V–vi–IV (팝)',
+          chords: [makeChord(0, 'maj'), makeChord(4, 'maj'), makeChord(5, 'min'), makeChord(3, 'maj')]
+        }
+      ];
+    }
+
+    return [
+      {
+        id: 'min-ii-v-i',
+        title: 'Minor II–V–i',
+        chords: [makeChord(1, 'm7b5'), makeChord(4, '7'), makeChord(0, 'm7'), makeChord(3, 'm7')]
+      },
+      {
+        id: 'min-natural',
+        title: 'i–VI–III–VII',
+        chords: [makeChord(0, 'm7'), makeChord(5, 'maj7'), makeChord(2, 'maj7'), makeChord(6, '7')]
+      },
+      {
+        id: 'min-harmonic',
+        title: 'i–iv–V7–i',
+        chords: [makeChord(0, 'm7'), makeChord(3, 'm7'), makeChord(4, '7'), makeChord(0, 'm7')]
+      }
+    ];
+  }
+
   global.MusicTheory = {
     SHARP_ORDER,
     FLAT_ORDER,
@@ -653,6 +795,8 @@
     getScaleNotes,
     getDiatonicChords,
     getModalDiatonicTable,
+    getSecondaryDominants,
+    getKeyQuickProgressions,
     notesToAscendingMidi,
     midiToFreq
   };
