@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>화성학 5도권 · Circle of Fifths</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -201,41 +201,30 @@
             <div class="related-keys-bar" id="relatedKeysBar" aria-label="근친조 빠른 이동"></div>
           </div>
 
-          <!-- Row 2: Key Signature & Staff | Scale Notes & Quick Progressions -->
-          <div class="diatonic-row-grid">
-            <!-- 2. Key Signature & Staff Card -->
-            <div class="panel-card">
-              <div class="card-header">
-                <h3 class="card-title">조표 <span class="card-en">Key Signature</span></h3>
-                <span class="sig-count-pill" id="sigCountPill">조표 없음</span>
-              </div>
-
-              <div class="staff-box" id="detailStaffBox">
-                <!-- Detailed SVG Staff rendered here -->
-              </div>
-
-              <div class="accidental-list" id="accidentalList">
-                <!-- Ordered accidental chips rendered here -->
-              </div>
+          <!-- Row 2: Unified Full-Width Key Signature & Scale Notes Card -->
+          <div class="panel-card key-sig-unified-card" id="keySigUnifiedCard">
+            <div class="card-header">
+              <h3 class="card-title">조표 <span class="card-en">Key Signature &amp; Scale Notes</span></h3>
+              <span class="sig-count-pill" id="sigCountPill">조표 없음</span>
             </div>
 
-            <!-- 3. Scale Notes & Auto-Transposed Quick Progressions Card -->
-            <div class="panel-card scale-and-prog-card">
-              <div class="card-header">
-                <h3 class="card-title">구성음 <span class="card-en">Scale Notes</span></h3>
-                <span class="card-hint" id="scaleHint">음을 클릭해 들어보세요</span>
-              </div>
-
-              <div class="scale-notes-grid" id="scaleNotesGrid" role="list">
-                <!-- 7 scale note buttons rendered here -->
-              </div>
-
-              <div class="quick-progs-section">
-                <div class="quick-progs-head">
-                  <span class="quick-progs-title">대표 코드 진행 <span class="card-en">자동 이조</span></span>
+            <div class="key-sig-body">
+              <div class="key-sig-staff-col">
+                <div class="staff-box" id="detailStaffBox">
+                  <!-- Detailed SVG Staff rendered here -->
                 </div>
-                <div class="quick-progs-list" id="quickProgsList">
-                  <!-- Populated dynamically by app.js -->
+                <div class="accidental-list" id="accidentalList">
+                  <!-- Ordered accidental chips rendered here -->
+                </div>
+              </div>
+
+              <div class="key-sig-scale-col">
+                <div class="key-sig-scale-head">
+                  <span class="key-sig-sub-title">구성음 <span class="card-en">Scale Notes</span></span>
+                  <span class="card-hint" id="scaleHint">음을 클릭해 들어보세요</span>
+                </div>
+                <div class="scale-notes-grid" id="scaleNotesGrid" role="list">
+                  <!-- 7 scale note buttons rendered here -->
                 </div>
               </div>
             </div>
@@ -269,7 +258,7 @@
             <div class="panel-card sec-dom-card" id="secondaryDominantsCard">
               <div class="card-header">
                 <h3 class="card-title">세컨더리 도미넌트 <span class="card-en">& 대리코드</span></h3>
-                <span class="card-hint">V7/x · SubV7</span>
+                <span class="card-hint">V7/x · subV7/x</span>
               </div>
 
               <div class="sec-dom-list" id="secDomList">
@@ -278,7 +267,7 @@
 
               <div class="chords-legend">
                 <span class="sec-legend-chip is-dom">V7/x 세컨더리</span>
-                <span class="sec-legend-chip is-sub">SubV7 트라이톤 대리</span>
+                <span class="sec-legend-chip is-sub">subV7/x 트라이톤 대리</span>
                 <span class="chords-tip">클릭 시 도미넌트7 재생</span>
               </div>
             </div>
@@ -312,6 +301,14 @@
               <div class="modal-modes-list" id="modalModesList" role="region" aria-label="Modal Diatonic Chords 목록">
                 <!-- Populated dynamically by app.js -->
               </div>
+            </div>
+
+            <div class="modal-window-footer">
+              <label class="modal-mi-toggle" for="modalCoreMiToggle">
+                <input type="checkbox" id="modalCoreMiToggle" checked />
+                <span class="modal-mi-switch" aria-hidden="true"></span>
+                <span class="modal-mi-label">핵심 MI 11개 강조</span>
+              </label>
             </div>
           </div>
 
@@ -452,9 +449,6 @@
                   </svg>
                   <span>듣기</span>
                 </button>
-                <button type="button" class="builder-add-btn" id="builderAddProgBtn" title="코드 진행 패드에 추가">
-                  + 진행에 추가
-                </button>
               </div>
             </div>
 
@@ -518,7 +512,7 @@
                 <h3 class="card-title">코드 진행 패드 <span class="card-en" id="progCountBadge">4 / 16</span></h3>
               </div>
               <div class="prog-presets" aria-label="프리셋 코드 진행">
-                <span class="prog-preset-label">프리셋</span>
+                <span class="prog-preset-label" id="progPresetLabel">프리셋</span>
                 <button type="button" class="prog-preset-btn" data-preset="ii-v-i">II–V–I</button>
                 <button type="button" class="prog-preset-btn" data-preset="minor-ii-v-i">Minor II–V–i</button>
                 <button type="button" class="prog-preset-btn" data-preset="dorian-modal">Modal</button>
@@ -608,12 +602,12 @@
     </div>
   </div>
 
-  <script src="music-data.js?v=8"></script>
-  <script src="staff-svg.js?v=8"></script>
-  <script src="guitar-voicings.js?v=8"></script>
-  <script src="sounds/jazz-guitar/samples-bundle.js?v=8"></script>
-  <script src="jazz-audio.js?v=8"></script>
-  <script src="chord-builder.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="music-data.js?v=15"></script>
+  <script src="staff-svg.js?v=15"></script>
+  <script src="guitar-voicings.js?v=15"></script>
+  <script src="sounds/jazz-guitar/samples-bundle.js?v=15"></script>
+  <script src="jazz-audio.js?v=15"></script>
+  <script src="chord-builder.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

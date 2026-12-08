@@ -19,8 +19,24 @@
 
   const QUALITY_LABEL_KO = {
     maj7: '메이저 7 (Maj7)',
+    maj9: '메이저 9 (Maj9 · 5음 생략)',
+    maj13: '메이저 13 (Maj13 · 5음 생략)',
+    'maj7#11': '메이저 7(♯11) (5음 생략)',
+    'maj9#11': '메이저 9(♯11) (5음 생략)',
     m7: '마이너 7 (m7)',
+    m9: '마이너 9 (m9 · 5음 생략)',
+    m11: '마이너 11 (m11 · 5음 생략)',
+    m13: '마이너 13 (m13 · 5음 생략)',
     '7': '도미넌트 7 (7)',
+    '9': '도미넌트 9 (9 · 5음 생략)',
+    '13': '도미넌트 13 (13 · 5음 생략)',
+    '13b9': '도미넌트 13(♭9) (5음 생략)',
+    '7b9': '도미넌트 7(♭9) (5음 생략)',
+    '7#9': '도미넌트 7(♯9) (5음 생략)',
+    '7b13': '도미넌트 7(♭13) (5음 생략)',
+    '7alt': '얼터드 도미넌트 (5음 생략)',
+    '69': '식스 나인 (6/9)',
+    m69: '마이너 식스 나인 (m6/9)',
     m7b5: '하프 디미니쉬 (m7♭5)',
     dim7: '디미니쉬 7 (dim7)',
     mMaj7: '마이너 메이저 7 (mMaj7)',
@@ -29,6 +45,25 @@
     min: '마이너 트라이어드',
     dim: '디미니쉬 트라이어드',
     aug: '오그멘티드 트라이어드'
+  };
+
+  const BASE_QUALITY_FALLBACK = {
+    maj9: 'maj7',
+    maj13: 'maj7',
+    'maj7#11': 'maj7',
+    'maj9#11': 'maj7',
+    m9: 'm7',
+    m11: 'm7',
+    m13: 'm7',
+    '9': '7',
+    '13': '7',
+    '13b9': '7',
+    '7b9': '7',
+    '7#9': '7',
+    '7b13': '7',
+    '7alt': '7',
+    '69': 'maj',
+    m69: 'min'
   };
 
   /**
@@ -220,6 +255,205 @@
         { label: '4-3-2-1', offsets: { 6: null, 5: null, 4: 0, 3: 3, 2: 3, 1: 2 } },
         { label: 'Close', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: -1, 1: -2 } }
       ]
+    },
+    m9: {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: 0, 3: 0, 2: null, 1: 2 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -2, 4: 0, 3: -1, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -2, 3: 0, 2: 0, 1: null } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 4, 2: 1, 1: 3 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -2, 2: 1, 1: 0 } }
+      ]
+    },
+    maj9: {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: 1, 3: 1, 2: null, 1: 2 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -1, 4: 1, 3: -1, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -1, 3: 1, 2: 0, 1: null } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 4, 2: 2, 1: 4 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 2, 1: 0 } }
+      ]
+    },
+    '9': {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: null, 1: 2 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -1, 4: 0, 3: -1, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: 0, 1: null } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 4, 2: 2, 1: 3 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 1, 1: 0 } }
+      ]
+    },
+    '13': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 2, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: null, 1: 2 } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 0, 2: 2, 1: 2 } },
+        { label: '9·13 (5-4-3-2-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: 0, 1: 2 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 4, 2: 1, 1: 2 } }
+      ]
+    },
+    '13b9': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2-1)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 2, 1: 1 } },
+        { label: 'Omit 5 (13)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 2, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: -1, 1: 2 } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 0, 2: 2, 1: 2 } }
+      ],
+      4: [
+        { label: 'Omit 5 (7♭9)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 1, 1: -1 } },
+        { label: 'Omit 5 (13)', offsets: { 6: null, 5: null, 4: 0, 3: 4, 2: 1, 1: 2 } }
+      ]
+    },
+    '7b9': {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: null, 1: 1 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -1, 4: 0, 3: -2, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: -1, 1: null } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 3, 2: 2, 1: 3 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 1, 1: -1 } }
+      ]
+    },
+    '7#9': {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: null, 1: 3 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -1, 4: 0, 3: 0, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (Hendrix)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: 1, 1: null } },
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 5, 2: 2, 1: 3 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 1, 1: 1 } }
+      ]
+    },
+    '7b13': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 1, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 0, 2: 2, 1: 1 } },
+        { label: 'Omit 5 (5-4-3-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: null, 1: 1 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 3, 2: 1, 1: 2 } }
+      ]
+    },
+    '7alt': {
+      6: [
+        { label: 'Omit 5 (♭9·♭13)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 1, 1: 1 } },
+        { label: 'Omit 5 (♭13)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 1, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (♭9·♭13)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: -1, 1: 1 } },
+        { label: 'Omit 5 (♭13)', offsets: { 6: null, 5: 0, 4: null, 3: 0, 2: 2, 1: 1 } }
+      ],
+      4: [
+        { label: 'Omit 5 (♭13)', offsets: { 6: null, 5: null, 4: 0, 3: 3, 2: 1, 1: 2 } },
+        { label: 'Omit 5 (♭9)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 1, 1: -1 } }
+      ]
+    },
+    m11: {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 0, 3: 0, 2: -2, 1: null } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: 0, 4: 0, 3: 0, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: 0, 3: 0, 2: 1, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 0, 2: 1, 1: 1 } }
+      ]
+    },
+    m13: {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 0, 3: 0, 2: 2, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 0, 2: 1, 1: 2 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 4, 2: 1, 1: 1 } }
+      ]
+    },
+    maj13: {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 1, 3: 1, 2: 2, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-3-2-1)', offsets: { 6: null, 5: 0, 4: null, 3: 1, 2: 2, 1: 2 } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 4, 2: 2, 1: 2 } }
+      ]
+    },
+    'maj7#11': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 1, 3: 1, 2: -1, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: 1, 3: 1, 2: 2, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 1, 2: 2, 1: 2 } }
+      ]
+    },
+    'maj9#11': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2-1)', offsets: { 6: 0, 5: null, 4: 1, 3: 1, 2: -1, 1: 2 } },
+        { label: 'Omit 5 (♯11)', offsets: { 6: 0, 5: null, 4: 1, 3: 1, 2: -1, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 1, 2: 0, 1: -1 } },
+        { label: 'Omit 5 (♯11)', offsets: { 6: null, 5: 0, 4: 1, 3: 1, 2: 2, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 1, 2: 2, 1: 2 } }
+      ]
+    },
+    '69': {
+      6: [
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -1, 4: -1, 3: -1, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -1, 3: -1, 2: 0, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -1, 2: 0, 1: 0 } }
+      ]
+    },
+    m69: {
+      6: [
+        { label: 'Omit 5 (6-4-3-1)', offsets: { 6: 0, 5: null, 4: -1, 3: 0, 2: null, 1: 2 } },
+        { label: 'Omit 5 (6-5-4-3)', offsets: { 6: 0, 5: -2, 4: -1, 3: -1, 2: null, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: -2, 3: -1, 2: 0, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: -2, 2: 0, 1: 0 } }
+      ]
     }
   };
 
@@ -244,20 +478,38 @@
   function getDegreeLabel(semitone, qualityKey) {
     const mod = ((semitone % 12) + 12) % 12;
     if (mod === 0) return 'R';
-    if (mod === 3) return '♭3';
+    if (mod === 1) return '♭9';
+    if (mod === 2) return '9';
+    if (mod === 3) {
+      if (qualityKey === '7#9' || qualityKey === '7alt') return '♯9';
+      return '♭3';
+    }
     if (mod === 4) return '3';
-    if (mod === 6) return '♭5';
+    if (mod === 5) return '11';
+    if (mod === 6) {
+      if (qualityKey === 'maj7#11' || qualityKey === 'maj9#11') return '♯11';
+      return '♭5';
+    }
     if (mod === 7) return '5';
-    if (mod === 8) return '♯5';
-    if (mod === 9) return qualityKey === 'dim7' ? '°7' : '6';
+    if (mod === 8) {
+      if (qualityKey === '7b13' || qualityKey === '7alt') return '♭13';
+      return '♯5';
+    }
+    if (mod === 9) {
+      if (qualityKey === 'dim7') return '°7';
+      if (qualityKey === '13' || qualityKey === '13b9' || qualityKey === 'm13' || qualityKey === 'maj13') return '13';
+      return '6';
+    }
     if (mod === 10) return '♭7';
     if (mod === 11) return '7';
     return String(mod);
   }
 
-  function midiToNoteName(midi, preferFlat) {
-    const table = preferFlat ? PC_FLAT : PC_SHARP;
-    return table[((midi % 12) + 12) % 12];
+  function midiToNoteName(midi, degree, preferFlat) {
+    const idx = ((midi % 12) + 12) % 12;
+    if (degree && degree.includes('♭')) return PC_FLAT[idx];
+    if (degree && degree.includes('♯')) return PC_SHARP[idx];
+    return preferFlat ? PC_FLAT[idx] : PC_SHARP[idx];
   }
 
   /**
@@ -266,53 +518,65 @@
   function getVoicingsForRoot(rootNote, qualityKey, rootString, rootFret) {
     const rootPc = noteToPitchClass(rootNote);
     const preferFlat = rootNote.includes('♭');
-    const templatesByString = VOICING_TEMPLATES[qualityKey] || VOICING_TEMPLATES.maj7;
-    const templates = templatesByString[rootString] || [];
-    const results = [];
 
-    templates.forEach((tpl) => {
-      let valid = true;
-      const strings = [];
-      const midis = [];
-      const notesLowToHigh = [];
+    const buildFromTemplates = (qKey) => {
+      const templatesByString = VOICING_TEMPLATES[qKey] || VOICING_TEMPLATES.maj7;
+      const templates = templatesByString[rootString] || [];
+      const out = [];
 
-      // Store in 6 -> 1 order for low-to-high audio playback
-      for (let s = 6; s >= 1; s--) {
-        const off = tpl.offsets[s];
-        if (off === null || off === undefined) {
-          strings.push({ stringNum: s, fret: null, midi: null, degree: null, noteName: null });
-          continue;
+      templates.forEach((tpl) => {
+        let valid = true;
+        const strings = [];
+        const midis = [];
+        const notesLowToHigh = [];
+
+        // Store in 6 -> 1 order for low-to-high audio playback
+        for (let s = 6; s >= 1; s--) {
+          const off = tpl.offsets[s];
+          if (off === null || off === undefined) {
+            strings.push({ stringNum: s, fret: null, midi: null, degree: null, noteName: null });
+            continue;
+          }
+          const fret = rootFret + off;
+          if (fret < 0 || fret > 19) {
+            valid = false;
+            break;
+          }
+          const midi = OPEN_MIDI[s] + fret;
+          const semi = (((midi % 12) - rootPc) % 12 + 12) % 12;
+          const degree = getDegreeLabel(semi, qKey);
+          const noteName = midiToNoteName(midi, degree, preferFlat);
+
+          strings.push({ stringNum: s, fret, midi, degree, noteName });
+          midis.push(midi);
+          notesLowToHigh.push(noteName);
         }
-        const fret = rootFret + off;
-        if (fret < 0 || fret > 19) {
-          valid = false;
-          break;
+
+        if (valid) {
+          out.push({
+            label: tpl.label,
+            qualityKey: qKey,
+            qualityDesc: QUALITY_LABEL_KO[qKey] || qKey,
+            rootString,
+            rootFret,
+            strings,
+            midis,
+            notesLowToHigh
+          });
         }
-        const midi = OPEN_MIDI[s] + fret;
-        const semi = (((midi % 12) - rootPc) % 12 + 12) % 12;
-        const degree = getDegreeLabel(semi, qualityKey);
-        const noteName = midiToNoteName(midi, preferFlat);
+      });
 
-        strings.push({ stringNum: s, fret, midi, degree, noteName });
-        midis.push(midi);
-        notesLowToHigh.push(noteName);
-      }
+      return out;
+    };
 
-      if (valid) {
-        results.push({
-          label: tpl.label,
-          qualityKey,
-          qualityDesc: QUALITY_LABEL_KO[qualityKey] || qualityKey,
-          rootString,
-          rootFret,
-          strings,
-          midis,
-          notesLowToHigh
-        });
-      }
-    });
+    const primary = buildFromTemplates(qualityKey);
+    if (primary.length > 0) return primary;
 
-    return results;
+    const fallbackKey = BASE_QUALITY_FALLBACK[qualityKey];
+    if (fallbackKey) {
+      return buildFromTemplates(fallbackKey);
+    }
+    return primary;
   }
 
   /**
@@ -495,7 +759,8 @@
       const r = isRoot ? 10.8 : 10.0;
 
       svg += `<circle cx="${cx.toFixed(1)}" cy="${sy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="1.6"/>`;
-      svg += `<text class="diagram-degree-text" x="${cx.toFixed(1)}" y="${sy + 0.5}" text-anchor="middle" dominant-baseline="central">${st.degree}</text>`;
+      const degFontStyle = st.degree && st.degree.length >= 3 ? ' style="font-size:8px"' : '';
+      svg += `<text class="diagram-degree-text"${degFontStyle} x="${cx.toFixed(1)}" y="${sy + 0.5}" text-anchor="middle" dominant-baseline="central">${st.degree}</text>`;
     });
 
     svg += '</svg>';

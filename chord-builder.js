@@ -270,6 +270,7 @@
   const PROGRESSION_PRESETS = {
     'ii-v-i': {
       name: 'II–V–I (C)',
+      basePc: 0,
       items: [
         { rootIdx: rootIndexByLabel('D'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
         { rootIdx: rootIndexByLabel('G'), qualityIdx: qualityIndexById('7'), tensions: { ninth: 'b9', eleventh: null, thirteenth: '13' }, bassIdx: 0 },
@@ -279,6 +280,7 @@
     },
     'minor-ii-v-i': {
       name: 'Minor II–V–i (Am)',
+      basePc: 9,
       items: [
         { rootIdx: rootIndexByLabel('B'), qualityIdx: qualityIndexById('m7b5'), tensions: { ninth: null, eleventh: '11', thirteenth: null }, bassIdx: 0 },
         { rootIdx: rootIndexByLabel('E'), qualityIdx: qualityIndexById('7'), tensions: { ninth: 'b9', eleventh: null, thirteenth: 'b13' }, bassIdx: 0 },
@@ -288,6 +290,7 @@
     },
     'dorian-modal': {
       name: 'Modal (Dorian / Lydian)',
+      basePc: 0,
       items: [
         { rootIdx: rootIndexByLabel('C'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
         { rootIdx: rootIndexByLabel('F'), qualityIdx: qualityIndexById('7'), tensions: { ninth: null, eleventh: null, thirteenth: '13' }, bassIdx: 0 },
@@ -428,6 +431,40 @@
     return base;
   }
 
+  function resolveGuitarVoicingQuality(qualityObj, t9Opt, t11Opt, t13Opt) {
+    const qId = qualityObj.id;
+    const t9 = t9Opt ? t9Opt.id : null;
+    const t11 = t11Opt ? t11Opt.id : null;
+    const t13 = t13Opt ? t13Opt.id : null;
+
+    if (qId === 'm7') {
+      if (t13 === '13') return 'm13';
+      if (t11 === '11') return 'm11';
+      if (t9 === '9') return 'm9';
+      return 'm7';
+    }
+    if (qId === 'maj7') {
+      if (t11 === '#11' && t9 === '9') return 'maj9#11';
+      if (t11 === '#11') return 'maj7#11';
+      if (t13 === '13') return 'maj13';
+      if (t9 === '9') return 'maj9';
+      return 'maj7';
+    }
+    if (qId === '7') {
+      if ((t9 === 'b9' || t9 === '#9') && t13 === 'b13') return '7alt';
+      if (t13 === '13' && t9 === 'b9') return '13b9';
+      if (t13 === '13') return '13';
+      if (t13 === 'b13') return '7b13';
+      if (t9 === 'b9') return '7b9';
+      if (t9 === '#9') return '7#9';
+      if (t9 === '9') return '9';
+      return '7';
+    }
+    if (qId === '6' && t9 === '9') return '69';
+    if (qId === 'm6' && t9 === '9') return 'm69';
+    return qualityObj.guitarQuality;
+  }
+
   function spellNote(pc, degree, rootPreferFlat) {
     const mod = ((pc % 12) + 12) % 12;
     if (degree.includes('♭')) return PC_FLAT[mod];
@@ -547,6 +584,9 @@
     });
 
     const symbol = formatChordSymbol(rootObj, qualityObj, tensions, bassObj);
+    const resolvedGuitarQuality = hasSlashBass
+      ? null
+      : resolveGuitarVoicingQuality(qualityObj, t9Opt, t11Opt, t13Opt);
 
     return {
       symbol,
@@ -554,7 +594,7 @@
       qualityId: qualityObj.id,
       qualityNameKo: qualityObj.nameKo,
       availableTensions: qualityObj.availableTensions,
-      guitarQuality: hasSlashBass ? null : qualityObj.guitarQuality,
+      guitarQuality: resolvedGuitarQuality,
       hasSlashBass,
       midis,
       tones,

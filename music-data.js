@@ -672,20 +672,20 @@
 
     const targets = isMajor
       ? [
-          { id: 'I', roman: 'SubV7/I', targetIdx: 0, targetLabel: `${scale[0]} (I)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
-          { id: 'ii', roman: 'V7/ii', targetIdx: 1, targetLabel: `${scale[1]}m (ii)`, includePrimary: true },
-          { id: 'iii', roman: 'V7/iii', targetIdx: 2, targetLabel: `${scale[2]}m (iii)`, includePrimary: true },
-          { id: 'IV', roman: 'V7/IV', targetIdx: 3, targetLabel: `${scale[3]} (IV)`, includePrimary: true },
-          { id: 'V', roman: 'V7/V', targetIdx: 4, targetLabel: `${scale[4]} (V)`, includePrimary: true },
-          { id: 'vi', roman: 'V7/vi', targetIdx: 5, targetLabel: `${scale[5]}m (vi)`, includePrimary: true }
+          { id: 'I', roman: 'subV7/I', subDegreeRoman: '♭II7', targetIdx: 0, targetLabel: `${scale[0]} (I)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'ii', roman: 'V7/ii', subDegreeRoman: '♭III7', targetIdx: 1, targetLabel: `${scale[1]}m (ii)`, includePrimary: true },
+          { id: 'iii', roman: 'V7/iii', subDegreeRoman: 'IV7', targetIdx: 2, targetLabel: `${scale[2]}m (iii)`, includePrimary: true },
+          { id: 'IV', roman: 'V7/IV', subDegreeRoman: '♭V7', targetIdx: 3, targetLabel: `${scale[3]} (IV)`, includePrimary: true },
+          { id: 'V', roman: 'V7/V', subDegreeRoman: '♭VI7', targetIdx: 4, targetLabel: `${scale[4]} (V)`, includePrimary: true },
+          { id: 'vi', roman: 'V7/vi', subDegreeRoman: '♭VII7', targetIdx: 5, targetLabel: `${scale[5]}m (vi)`, includePrimary: true }
         ]
       : [
-          { id: 'i', roman: 'SubV7/i', targetIdx: 0, targetLabel: `${scale[0]}m (i)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
-          { id: 'III', roman: 'V7/III', targetIdx: 2, targetLabel: `${scale[2]} (III)`, includePrimary: true },
-          { id: 'iv', roman: 'V7/iv', targetIdx: 3, targetLabel: `${scale[3]}m (iv)`, includePrimary: true },
-          { id: 'v', roman: 'V7/v', targetIdx: 4, targetLabel: `${scale[4]}m (v)`, includePrimary: true },
-          { id: 'VI', roman: 'V7/VI', targetIdx: 5, targetLabel: `${scale[5]} (VI)`, includePrimary: true },
-          { id: 'VII', roman: 'V7/VII', targetIdx: 6, targetLabel: `${scale[6]} (VII)`, includePrimary: true }
+          { id: 'i', roman: 'subV7/i', subDegreeRoman: '♭II7', targetIdx: 0, targetLabel: `${scale[0]}m (i)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'III', roman: 'V7/III', subDegreeRoman: '♭IV7', targetIdx: 2, targetLabel: `${scale[2]} (III)`, includePrimary: true },
+          { id: 'iv', roman: 'V7/iv', subDegreeRoman: '♭V7', targetIdx: 3, targetLabel: `${scale[3]}m (iv)`, includePrimary: true },
+          { id: 'v', roman: 'V7/v', subDegreeRoman: '♭VI7', targetIdx: 4, targetLabel: `${scale[4]}m (v)`, includePrimary: true },
+          { id: 'VI', roman: 'V7/VI', subDegreeRoman: 'VI7', targetIdx: 5, targetLabel: `${scale[5]} (VI)`, includePrimary: true },
+          { id: 'VII', roman: 'V7/VII', subDegreeRoman: 'VII7', targetIdx: 6, targetLabel: `${scale[6]} (VII)`, includePrimary: true }
         ];
 
     return targets.map((t) => {
@@ -699,6 +699,7 @@
       return {
         id: t.id,
         roman: t.roman,
+        subDegreeRoman: t.subDegreeRoman,
         targetLabel: t.targetLabel,
         includePrimary: t.includePrimary,
         domRoot,
