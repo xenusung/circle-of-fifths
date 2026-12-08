@@ -10,12 +10,15 @@
   const {
     PASTEL_PALETTE,
     CIRCLE_POSITIONS,
+    MAJOR_MODE_INTERVALS,
+    MELODIC_MINOR_MODE_INTERVALS,
     noteToPitchClass,
     noteToKorean,
     getAccidentalList,
     getScaleNotes,
     getDiatonicChords,
     getModalDiatonicTable,
+    getMelodicMinorModalTable,
     getSecondaryDominants,
     getKeyQuickProgressions,
     notesToAscendingMidi
@@ -37,13 +40,25 @@
   const {
     ROOT_OPTIONS,
     QUALITY_OPTIONS,
+    QUALITY_CATEGORIES,
     TENSION_GROUPS,
     BASS_OPTIONS,
+    PROGRESSION_PRESET_LIST,
     PROGRESSION_PRESETS,
     buildChord
   } = window.ChordBuilder;
+  const {
+    analyzeChordInKey,
+    getSubstitutions,
+    formatSpecKey
+  } = window.ReharmonyEngine;
+
+  function formatRomanDisplay(roman) {
+    return String(roman || '').replace(/♭/g, 'b').replace(/♯/g, '#');
+  }
 
   function cloneBuilderSpec(spec) {
+    const prefAcc = spec.preferAccidental || (spec.preferSharp ? 'sharp' : null);
     return {
       rootIdx: spec.rootIdx,
       qualityIdx: spec.qualityIdx,
@@ -52,7 +67,10 @@
         eleventh: spec.tensions ? spec.tensions.eleventh : null,
         thirteenth: spec.tensions ? spec.tensions.thirteenth : null
       },
-      bassIdx: spec.bassIdx || 0
+      bassIdx: spec.bassIdx || 0,
+      roman: spec.roman || null,
+      preferSharp: prefAcc === 'sharp',
+      preferAccidental: prefAcc
     };
   }
 
@@ -74,12 +92,13 @@
     'phrygian:1'
   ]);
 
-  const initialPreset = PROGRESSION_PRESETS['ii-v-i'].items.map(cloneBuilderSpec);
+  const defaultPreset = PROGRESSION_PRESET_LIST[0];
+  const initialPreset = defaultPreset ? defaultPreset.items.map(cloneBuilderSpec) : [];
 
   const state = {
     positionIndex: 0, // 0..11 (0 = 12 o'clock C / Am)
     mode: 'major', // 'major' | 'minor'
-    activeTab: ['diatonic', 'modal', 'builder'].includes(savedTab) ? savedTab : 'modal',
+    activeTab: ['diatonic', 'modal', 'builder', 'reharmony'].includes(savedTab) ? savedTab : 'modal',
     modalMajorPosIndex: 0, // Updated ONLY when a Major key is selected
     selectedModalCellKey: null, // e.g. 'dorian:2'
     activeModalScale: null, // { modeId, title, keyRoot, notes } — Mini Piano only
@@ -93,14 +112,19 @@
     activeGuitarChord: null, // { symbol, root, qualityKey, midis, roman, source }
     activeVoicingPopup: null, // { rootString, rootFret, formIndex, anchorRect }
     isWheelModalOpen: false,
+    isModalChordsExpandOpen: false,
     builder: {
       rootIdx: 0, // C
       qualityIdx: 9, // Δ7 (Maj7)
       tensions: { ninth: null, eleventh: null, thirteenth: null },
       bassIdx: 0, // Root
+      isBassOpen: false,
+      preferSharp: false,
+      preferAccidental: null,
       autoPlay: true
     },
     progression: {
+      activePresetId: defaultPreset ? defaultPreset.id : null,
       items: initialPreset,
       isPlaying: false,
       loop: true,
@@ -108,6 +132,12 @@
       beatsPerChord: 2,
       activeStepIdx: -1,
       selectedSlotIdx: -1
+    },
+    reharmony: {
+      selectedIdx: 0,
+      previewSpec: null,
+      previewSymbol: null,
+      originals: {}
     },
     soundEnabled: true,
     // Active enharmonic variant index per clock position (relevant for 5, 6, 7)
@@ -609,7 +639,36 @@
     if (modal) modal.classList.add('hidden');
     const modalContainer = document.getElementById('wheelModalContainer');
     if (modalContainer) modalContainer.innerHTML = '';
-    document.body.style.overflow = '';
+    if (!state.isModalChordsExpandOpen) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function openModalChordsExpand() {
+    if (state.isModalChordsExpandOpen) return;
+    if (state.activeVoicingPopup) {
+      state.activeVoicingPopup = null;
+      renderGuitarFretboard();
+      renderVoicingPopup();
+      renderMiniPiano();
+    }
+    state.isModalChordsExpandOpen = true;
+    const modal = document.getElementById('modalChordsExpandModal');
+    if (modal) modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    renderModalDiatonicPanel();
+  }
+
+  function closeModalChordsExpand() {
+    if (!state.isModalChordsExpandOpen) return;
+    state.isModalChordsExpandOpen = false;
+    const modal = document.getElementById('modalChordsExpandModal');
+    if (modal) modal.classList.add('hidden');
+    const expandList = document.getElementById('modalExpandModesList');
+    if (expandList) expandList.innerHTML = '';
+    if (!state.isWheelModalOpen) {
+      document.body.style.overflow = '';
+    }
   }
 
   // =========================================================================
@@ -879,11 +938,11 @@
         return (
           `<div class="sec-dom-row">` +
           `<div class="sec-dom-target">` +
-          `<span class="sec-dom-roman">${item.roman}</span>` +
+          `<span class="sec-dom-roman">${formatRomanDisplay(item.roman)}</span>` +
           `<span class="sec-dom-dest">→ ${item.targetLabel}</span>` +
           `</div>` +
           `${primaryHtml}` +
-          `<button type="button" class="sec-dom-btn ${isSubActive ? 'is-active' : ''}" data-sec-key="${subKey}" title="${item.targetLabel} 트라이톤 대리코드 (${item.subSymbol} (${item.subDegreeRoman})) 재생">${item.subSymbol} (${item.subDegreeRoman})</button>` +
+          `<button type="button" class="sec-dom-btn ${isSubActive ? 'is-active' : ''}" data-sec-key="${subKey}" title="${item.targetLabel} 트라이톤 대리코드 (${item.subSymbol} (${formatRomanDisplay(item.subDegreeRoman)})) 재생">${item.subSymbol} (${formatRomanDisplay(item.subDegreeRoman)})</button>` +
           `</div>`
         );
       })
@@ -934,15 +993,18 @@
   function renderTabState() {
     const isModalTab = state.activeTab === 'modal';
     const isBuilderTab = state.activeTab === 'builder';
+    const isReharmonyTab = state.activeTab === 'reharmony';
     const isDiatonicTab = state.activeTab === 'diatonic';
 
     document.getElementById('diatonicTabView').classList.toggle('hidden', !isDiatonicTab);
     document.getElementById('modalTabView').classList.toggle('hidden', !isModalTab);
     document.getElementById('builderTabView').classList.toggle('hidden', !isBuilderTab);
+    document.getElementById('reharmonyTabView').classList.toggle('hidden', !isReharmonyTab);
 
     const btnDiatonic = document.getElementById('tabBtnDiatonic');
     const btnModal = document.getElementById('tabBtnModal');
     const btnBuilder = document.getElementById('tabBtnBuilder');
+    const btnReharmony = document.getElementById('tabBtnReharmony');
     const headerModal = document.getElementById('headerModalToggle');
     const headerBuilder = document.getElementById('headerBuilderToggle');
 
@@ -955,47 +1017,47 @@
     btnBuilder.classList.toggle('is-active', isBuilderTab);
     btnBuilder.setAttribute('aria-selected', String(isBuilderTab));
 
+    btnReharmony.classList.toggle('is-active', isReharmonyTab);
+    btnReharmony.setAttribute('aria-selected', String(isReharmonyTab));
+
     headerModal.classList.toggle('is-active', isModalTab);
     headerBuilder.classList.toggle('is-active', isBuilderTab);
   }
 
-  function renderModalDiatonicPanel() {
-    const isMajorActive = state.mode === 'major';
-    const majorVariant = getVariantForPos(state.modalMajorPosIndex);
-    const currentVariant = getActiveVariant();
-    const rows = getModalDiatonicTable(majorVariant);
+  function renderModeIntervalsCard(isMajorActive) {
+    const titleEl = document.getElementById('modeIntervalsTitle');
+    const listEl = document.getElementById('modeIntervalsList');
+    if (!titleEl || !listEl) return;
 
-    const keyBadge = document.getElementById('modalKeyBadge');
-    const banner = document.getElementById('modalDisabledBanner');
-    const disabledMsg = document.getElementById('modalDisabledMsg');
-    const switchMajorBtn = document.getElementById('modalSwitchToMajorBtn');
-    const tableWrap = document.getElementById('modalTableWrap');
-    const modesList = document.getElementById('modalModesList');
-    const miToggle = document.getElementById('modalCoreMiToggle');
+    titleEl.textContent = isMajorActive
+      ? '동일한 으뜸음으로 시작하는 모드의 구성음 관계'
+      : '멜로딕 마이너 모드의 구성음 관계';
 
-    tableWrap.classList.toggle('show-core-mi', state.showCoreMI);
-    if (miToggle) {
-      miToggle.checked = state.showCoreMI;
-    }
+    const intervalRows = isMajorActive ? MAJOR_MODE_INTERVALS : MELODIC_MINOR_MODE_INTERVALS;
+    listEl.innerHTML = intervalRows
+      .map((row) => {
+        const nameHtml = row.sub
+          ? `<span>${row.name}</span><span class="interval-name-sub">${row.sub}</span>`
+          : `<span>${row.name}</span>`;
+        const chipsHtml = row.degrees
+          .map((deg) => `<span class="interval-chip${deg.altered ? ' is-altered' : ''}">${deg.text}</span>`)
+          .join('');
+        return (
+          `<div class="mode-interval-row">` +
+          `<div class="mode-interval-name">${nameHtml}</div>` +
+          `<div class="mode-interval-chips">${chipsHtml}</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+  }
 
-    if (isMajorActive) {
-      keyBadge.textContent = `1도(I) 기준: ${majorVariant.majorLabel} Major (${majorVariant.majorKo})`;
-      keyBadge.classList.remove('is-disabled-badge');
-      banner.classList.add('hidden');
-      tableWrap.classList.remove('is-disabled');
-    } else {
-      keyBadge.textContent = `비활성화됨 · 이전 장조: ${majorVariant.majorLabel} Major`;
-      keyBadge.classList.add('is-disabled-badge');
-      banner.classList.remove('hidden');
-      disabledMsg.textContent = `현재 안쪽 단조(${currentVariant.minorLabel})가 선택되어 모달 다이아토닉 표가 작동하지 않습니다. 바깥쪽 장조(Major) 키를 클릭해 주세요.`;
-      switchMajorBtn.textContent = `나란한장조 ${currentVariant.majorLabel} Major 선택 →`;
-      tableWrap.classList.add('is-disabled');
-    }
+  function mountModalModesTable(modesListEl, rows, isMajorActive, activeKeyRoot) {
+    if (!modesListEl) return;
 
-    modesList.innerHTML = rows
+    modesListEl.innerHTML = rows
       .map((row) => {
         const isModeSel =
-          isMajorActive &&
           state.activeModalScale &&
           state.activeModalScale.modeId === row.id;
         const modeTitleHtml = row.sub
@@ -1006,14 +1068,13 @@
         const chordCardsHtml = row.cells
           .map((c) => {
             const cellKey = `${row.id}:${c.colIdx}`;
-            const isCoreMI = CORE_MI_CELL_KEYS.has(cellKey);
-            const isSel = isMajorActive && state.selectedModalCellKey === cellKey;
+            const isCoreMI = isMajorActive && CORE_MI_CELL_KEYS.has(cellKey);
+            const isSel = state.selectedModalCellKey === cellKey;
             return (
               `<button type="button" class="modal-chord-card ${isCoreMI ? 'is-core-mi' : ''} ${isSel ? 'is-selected' : ''}" ` +
               `data-row-id="${row.id}" data-col-idx="${c.colIdx}" data-cell-key="${cellKey}" ` +
-              `${!isMajorActive ? 'disabled tabindex="-1"' : ''} ` +
               `title="${row.title} · ${c.roman} → ${c.symbol} 듣기">` +
-              `<span class="modal-card-roman">${c.roman}</span>` +
+              `<span class="modal-card-roman">${formatRomanDisplay(c.roman)}</span>` +
               `<span class="modal-card-symbol">${c.symbol}</span>` +
               `</button>`
             );
@@ -1022,67 +1083,134 @@
 
         return (
           `<div class="modal-mode-row">` +
-          `<button type="button" class="modal-mode-label ${isModeSel ? 'is-selected' : ''}" data-row-id="${row.id}" ${!isMajorActive ? 'disabled tabindex="-1"' : ''} title="${row.title} 스케일 피아노 건반 표시">${modeTitleHtml}${modeNotesHtml}</button>` +
+          `<button type="button" class="modal-mode-label ${isModeSel ? 'is-selected' : ''}" data-row-id="${row.id}" title="${row.title} 지판/건반 표시">${modeTitleHtml}${modeNotesHtml}</button>` +
           `<div class="modal-chords-grid">${chordCardsHtml}</div>` +
           `</div>`
         );
       })
       .join('');
 
-    if (isMajorActive) {
-      modesList.querySelectorAll('.modal-chord-card').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          stopScheduledScale();
-          const rowId = btn.dataset.rowId;
-          const colIdx = Number(btn.dataset.colIdx);
-          const cellKey = btn.dataset.cellKey;
-          const rowObj = rows.find((r) => r.id === rowId);
-          const cellObj = rowObj && rowObj.cells[colIdx];
-          if (!cellObj) return;
+    modesListEl.querySelectorAll('.modal-chord-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopScheduledScale();
+        const rowId = btn.dataset.rowId;
+        const colIdx = Number(btn.dataset.colIdx);
+        const cellKey = btn.dataset.cellKey;
+        const rowObj = rows.find((r) => r.id === rowId);
+        const cellObj = rowObj && rowObj.cells[colIdx];
+        if (!cellObj) return;
 
-          const isTurningOn = state.selectedModalCellKey !== cellKey;
-          state.selectedModalCellKey = isTurningOn ? cellKey : null;
-          state.activeModalScale = null;
-          state.selectedChordDegree = null;
-          state.activeSecondaryKey = null;
-          state.activeVoicingPopup = null;
-          state.fretboardMode = 'root';
+        const isTurningOn = state.selectedModalCellKey !== cellKey;
+        state.selectedModalCellKey = isTurningOn ? cellKey : null;
+        state.activeModalScale = null;
+        state.selectedChordDegree = null;
+        state.activeSecondaryKey = null;
+        state.activeVoicingPopup = null;
+        state.fretboardMode = 'root';
 
-          if (isTurningOn) {
-            state.activeGuitarChord = {
-              symbol: cellObj.symbol,
-              root: cellObj.root,
-              qualityKey: normalizeChordQuality(cellObj.suffix, true),
-              midis: cellObj.midis,
-              roman: cellObj.roman,
-              source: 'modal'
-            };
-          } else {
-            state.activeGuitarChord = null;
-          }
-
-          playMidiList(cellObj.midis, 1.95, 0.030);
-          renderAll();
-          flashFretboardCard();
-        });
-      });
-
-      modesList.querySelectorAll('.modal-mode-label').forEach((th) => {
-        th.addEventListener('click', () => {
-          const rowObj = rows.find((r) => r.id === th.dataset.rowId);
-          if (!rowObj) return;
-          state.activeModalScale = {
-            modeId: rowObj.id,
-            title: rowObj.title,
-            keyRoot: majorVariant.majorLabel,
-            notes: rowObj.scaleNotes.slice()
+        if (isTurningOn) {
+          state.activeGuitarChord = {
+            symbol: cellObj.symbol,
+            root: cellObj.root,
+            qualityKey: normalizeChordQuality(cellObj.suffix, true),
+            midis: cellObj.midis,
+            roman: cellObj.roman,
+            source: 'modal'
           };
-          modesList.querySelectorAll('.modal-mode-label').forEach((el) => {
-            el.classList.toggle('is-selected', el.dataset.rowId === rowObj.id);
-          });
-          renderMiniPiano();
-        });
+        } else {
+          state.activeGuitarChord = null;
+        }
+
+        playMidiList(cellObj.midis, 1.95, 0.030);
+        renderAll();
+        flashFretboardCard();
       });
+    });
+
+    modesListEl.querySelectorAll('.modal-mode-label').forEach((th) => {
+      th.addEventListener('click', () => {
+        const rowObj = rows.find((r) => r.id === th.dataset.rowId);
+        if (!rowObj) return;
+        stopScheduledScale();
+        state.selectedModalCellKey = null;
+        state.activeGuitarChord = null;
+        state.activeVoicingPopup = null;
+        state.fretboardMode = 'scale';
+        state.activeModalScale = {
+          modeId: rowObj.id,
+          title: rowObj.title,
+          keyRoot: activeKeyRoot,
+          notes: rowObj.scaleNotes.slice()
+        };
+        document.querySelectorAll('#modalModesList .modal-chord-card, #modalExpandModesList .modal-chord-card').forEach((el) => {
+          el.classList.remove('is-selected');
+        });
+        document.querySelectorAll('#modalModesList .modal-mode-label, #modalExpandModesList .modal-mode-label').forEach((el) => {
+          el.classList.toggle('is-selected', el.dataset.rowId === rowObj.id);
+        });
+        renderGuitarFretboard();
+        renderVoicingPopup();
+        renderMiniPiano();
+        flashFretboardCard();
+      });
+    });
+  }
+
+  function renderModalDiatonicPanel() {
+    const isMajorActive = state.mode === 'major';
+    const currentVariant = getActiveVariant();
+    const rows = isMajorActive
+      ? getModalDiatonicTable(currentVariant)
+      : getMelodicMinorModalTable(currentVariant);
+    const minorRoot = currentVariant.minorLabel.replace(/m$/, '');
+    const activeKeyRoot = isMajorActive ? currentVariant.majorLabel : minorRoot;
+
+    const keyBadgeText = isMajorActive
+      ? `1도(I) 기준: ${currentVariant.majorLabel} Major (${currentVariant.majorKo})`
+      : `1도(Im) 기준: ${minorRoot} Melodic Minor (${currentVariant.minorKo.replace(/단조$/, ' 가락단조')})`;
+
+    const syncTargets = [
+      {
+        keyBadge: document.getElementById('modalKeyBadge'),
+        tableWrap: document.getElementById('modalTableWrap'),
+        miToggle: document.getElementById('modalCoreMiToggle'),
+        miWrap: document.getElementById('modalCoreMiWrap'),
+        minorFooterNote: document.getElementById('modalMinorFooterNote')
+      },
+      {
+        keyBadge: document.getElementById('modalExpandKeyBadge'),
+        tableWrap: document.getElementById('modalExpandTableWrap'),
+        miToggle: document.getElementById('modalExpandCoreMiToggle'),
+        miWrap: document.getElementById('modalExpandCoreMiWrap'),
+        minorFooterNote: document.getElementById('modalExpandMinorFooterNote')
+      }
+    ];
+
+    syncTargets.forEach((t) => {
+      if (t.tableWrap) {
+        t.tableWrap.classList.remove('is-disabled');
+        t.tableWrap.classList.toggle('show-core-mi', isMajorActive && state.showCoreMI);
+      }
+      if (t.keyBadge) {
+        t.keyBadge.classList.remove('is-disabled-badge');
+        t.keyBadge.textContent = keyBadgeText;
+      }
+      if (t.miToggle) {
+        t.miToggle.checked = state.showCoreMI;
+      }
+      if (t.miWrap) {
+        t.miWrap.classList.toggle('hidden', !isMajorActive);
+      }
+      if (t.minorFooterNote) {
+        t.minorFooterNote.classList.toggle('hidden', isMajorActive);
+      }
+    });
+
+    renderModeIntervalsCard(isMajorActive);
+
+    mountModalModesTable(document.getElementById('modalModesList'), rows, isMajorActive, activeKeyRoot);
+    if (state.isModalChordsExpandOpen) {
+      mountModalModesTable(document.getElementById('modalExpandModesList'), rows, isMajorActive, activeKeyRoot);
     }
   }
 
@@ -1116,11 +1244,16 @@
 
     if (state.fretboardMode === 'scale') {
       const variant = getActiveVariant();
-      const scaleNotes = getScaleNotes(variant, state.mode, state.minorType);
-      const keyLabel = state.mode === 'major' ? `${variant.majorLabel} Major` : variant.minorLabel;
+      const modalScale = state.activeModalScale;
+      const scaleNotes = modalScale ? modalScale.notes : getScaleNotes(variant, state.mode, state.minorType);
+      const keyLabel = modalScale
+        ? `${modalScale.keyRoot} ${modalScale.title}`
+        : (state.mode === 'major' ? `${variant.majorLabel} Major` : variant.minorLabel);
 
       badge.textContent = keyLabel;
-      sub.textContent = '선택 키 스케일 구성음 · 음표 클릭 시 기타 단음 재생';
+      sub.textContent = modalScale
+        ? `${scaleNotes.join(' ')} · 음표 클릭 재생`
+        : '선택 키 스케일 구성음 · 음표 클릭 시 기타 단음 재생';
 
       wrap.innerHTML = buildScaleFretboardSVG({
         rootNote: scaleNotes[0],
@@ -1409,200 +1542,237 @@
   }
 
   // =========================================================================
-  // Tab 3: Wheel-Picker Chord Builder & Progression Pad
+  // Tab 3: Editorial 3-Tier Chord Builder & Progression Pad
   // =========================================================================
-  const WHEEL_ITEM_HEIGHT = 34;
+  const BUILDER_PC_SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const BUILDER_PC_FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const BUILDER_WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
+  const BUILDER_BLACK_KEYS = [
+    { pc: 1, seam: 1, dualLabel: 'C♯/D♭' },
+    { pc: 3, seam: 2, dualLabel: 'D♯/E♭' },
+    { pc: 6, seam: 4, dualLabel: 'F♯/G♭' },
+    { pc: 8, seam: 5, dualLabel: 'G♯/A♭' },
+    { pc: 10, seam: 6, dualLabel: 'A♯/B♭' }
+  ];
   let progressionTimer = null;
 
-  function populateWheelTrack(trackId, options, kind) {
-    const track = document.getElementById(trackId);
-    if (!track) return;
-    track.innerHTML = options
-      .map((opt, idx) =>
-        `<button type="button" class="wheel-item" tabindex="-1" data-wheel-kind="${kind}" data-wheel-idx="${idx}">${opt.label}</button>`
-      )
-      .join('');
+  function getBuilderNoteLabel(pc) {
+    const cleanPc = ((pc % 12) + 12) % 12;
+    const acc = getActiveTonicInfo().accidentalType;
+    if (acc === 'sharp') return BUILDER_PC_SHARP[cleanPc];
+    if (acc === 'flat') return BUILDER_PC_FLAT[cleanPc];
+    return ROOT_OPTIONS[cleanPc] ? ROOT_OPTIONS[cleanPc].label : 'C';
   }
 
-  function updateWheelColumn(trackId, selectedIdx) {
-    const track = document.getElementById(trackId);
-    if (!track) return;
-    if (track.parentElement) {
-      track.parentElement.scrollTop = 0;
+  function getActiveDiatonicPcSet() {
+    const variant = getActiveVariant();
+    const scaleType = state.mode === 'minor' ? state.minorType : 'natural';
+    const notes = getScaleNotes(variant, state.mode, scaleType) || [];
+    return new Set(notes.map((n) => noteToPitchClass(n)));
+  }
+
+  function renderBuilderRootPiano() {
+    const container = document.getElementById('builderRootPiano');
+    if (!container) return;
+
+    const info = getActiveTonicInfo();
+    const diatonicPcs = getActiveDiatonicPcSet();
+    const activePc = ROOT_OPTIONS[state.builder.rootIdx] ? ROOT_OPTIONS[state.builder.rootIdx].pc : 0;
+
+    const legendEl = document.getElementById('builderRootDiatonicLegend');
+    if (legendEl) {
+      legendEl.innerHTML = `<i class="diatonic-dot"></i>현재 키 다이아토닉 (${info.keyBadge})`;
     }
-    const offsetY = (2 - selectedIdx) * WHEEL_ITEM_HEIGHT;
-    track.style.transform = `translateY(${offsetY}px)`;
 
-    track.querySelectorAll('.wheel-item').forEach((el, idx) => {
-      const delta = idx - selectedIdx;
-      const absDelta = Math.abs(delta);
-      el.classList.toggle('is-selected', absDelta === 0);
-      el.classList.toggle('is-near', absDelta === 1);
-      el.classList.toggle('is-far', absDelta === 2);
-      el.classList.toggle('is-hidden-drum', absDelta >= 3);
+    const whitesHtml = BUILDER_WHITE_PCS.map((pc) => {
+      const rootIdx = ROOT_OPTIONS.findIndex((r) => r.pc === pc);
+      const label = getBuilderNoteLabel(pc);
+      const isActive = pc === activePc;
+      const isDiatonic = diatonicPcs.has(pc);
+      const dotHtml = isDiatonic ? '<i class="piano-diatonic-dot" aria-hidden="true"></i>' : '';
+      return (
+        `<button type="button" class="builder-piano-key is-white ${isActive ? 'is-active' : ''} ${isDiatonic ? 'is-diatonic' : ''}" ` +
+        `data-root-idx="${rootIdx}" aria-pressed="${isActive}" title="${label}${isDiatonic ? ' (다이아토닉)' : ''}">` +
+        `${dotHtml}<span>${label}</span>` +
+        `</button>`
+      );
+    }).join('');
 
-      if (absDelta === 0) {
-        el.style.transform = 'rotateX(0deg) scale(1.06)';
-        el.style.opacity = '1';
-      } else if (absDelta === 1) {
-        const angle = delta < 0 ? 26 : -26;
-        const nudgeY = delta < 0 ? 3 : -3;
-        el.style.transform = `translateY(${nudgeY}px) rotateX(${angle}deg) scale(0.90)`;
-        el.style.opacity = '0.68';
-      } else if (absDelta === 2) {
-        const angle = delta < 0 ? 50 : -50;
-        const nudgeY = delta < 0 ? 10 : -10;
-        el.style.transform = `translateY(${nudgeY}px) rotateX(${angle}deg) scale(0.76)`;
-        el.style.opacity = '0.34';
-      } else {
-        const angle = delta < 0 ? 68 : -68;
-        const nudgeY = delta < 0 ? 14 : -14;
-        el.style.transform = `translateY(${nudgeY}px) rotateX(${angle}deg) scale(0.64)`;
-        el.style.opacity = '0';
-      }
-    });
+    const blacksHtml = BUILDER_BLACK_KEYS.map((bk) => {
+      const rootIdx = ROOT_OPTIONS.findIndex((r) => r.pc === bk.pc);
+      const label = getBuilderNoteLabel(bk.pc);
+      const isActive = bk.pc === activePc;
+      const isDiatonic = diatonicPcs.has(bk.pc);
+      const dotHtml = isDiatonic ? '<i class="piano-diatonic-dot" aria-hidden="true"></i>' : '';
+      const leftPct = ((bk.seam / 7) * 100).toFixed(4);
+      return (
+        `<button type="button" class="builder-piano-key is-black ${isActive ? 'is-active' : ''} ${isDiatonic ? 'is-diatonic' : ''}" ` +
+        `data-root-idx="${rootIdx}" style="left: ${leftPct}%" aria-pressed="${isActive}" title="${label} (${bk.dualLabel})${isDiatonic ? ' · 다이아토닉' : ''}">` +
+        `${dotHtml}<span>${label}</span>` +
+        `</button>`
+      );
+    }).join('');
+
+    container.innerHTML = `<div class="builder-piano-whites">${whitesHtml}</div>${blacksHtml}`;
   }
 
-  function initWheelPickers() {
-    populateWheelTrack('wheelTrackRoot', ROOT_OPTIONS, 'root');
-    populateWheelTrack('wheelTrackQuality', QUALITY_OPTIONS, 'quality');
-    populateWheelTrack('wheelTrackBass', BASS_OPTIONS, 'bass');
+  function renderBuilderQualityPills() {
+    const container = document.getElementById('builderQualityGroups');
+    if (!container) return;
 
-    let suppressClickUntil = 0;
+    const activeQuality = QUALITY_OPTIONS[state.builder.qualityIdx];
+    const activeId = activeQuality ? activeQuality.id : 'maj7';
 
-    const getIndex = (kind) => {
-      if (kind === 'root') return state.builder.rootIdx;
-      if (kind === 'quality') return state.builder.qualityIdx;
-      return state.builder.bassIdx;
-    };
+    container.innerHTML = QUALITY_CATEGORIES.map((cat) => {
+      const pillsHtml = cat.items
+        .map((item) => {
+          const qIdx = QUALITY_OPTIONS.findIndex((q) => q.id === item.id);
+          const isActive = item.id === activeId;
+          const qMeta = qIdx >= 0 ? QUALITY_OPTIONS[qIdx] : null;
+          return (
+            `<button type="button" class="builder-quality-pill ${isActive ? 'is-active' : ''}" ` +
+            `data-quality-idx="${qIdx}" aria-pressed="${isActive}" title="${qMeta ? qMeta.nameKo : item.label}">` +
+            `${item.label}` +
+            `</button>`
+          );
+        })
+        .join('');
+      return (
+        `<div class="builder-quality-row">` +
+        `<span class="builder-quality-cat">${cat.label}</span>` +
+        `<div class="builder-quality-pills">${pillsHtml}</div>` +
+        `</div>`
+      );
+    }).join('');
+  }
 
-    const setIndex = (kind, nextIdx) => {
-      if (kind === 'root') {
-        const len = ROOT_OPTIONS.length;
-        state.builder.rootIdx = ((nextIdx % len) + len) % len;
-      } else if (kind === 'quality') {
-        state.builder.qualityIdx = Math.max(0, Math.min(QUALITY_OPTIONS.length - 1, nextIdx));
-      } else {
-        state.builder.bassIdx = Math.max(0, Math.min(BASS_OPTIONS.length - 1, nextIdx));
+  function renderBuilderBassDrawer(built) {
+    const toggleBtn = document.getElementById('builderBassToggleBtn');
+    const toggleLabel = document.getElementById('builderBassToggleLabel');
+    const drawer = document.getElementById('builderBassDrawer');
+    if (!toggleBtn || !toggleLabel || !drawer) return;
+
+    const hasCustomBass = state.builder.bassIdx > 0 && BASS_OPTIONS[state.builder.bassIdx];
+    if (hasCustomBass) {
+      const bassNote = getBuilderNoteLabel(BASS_OPTIONS[state.builder.bassIdx].pc);
+      toggleLabel.textContent = `/Bass (/${bassNote})`;
+    } else {
+      toggleLabel.textContent = '/Bass (기본 Root)';
+    }
+
+    toggleBtn.setAttribute('aria-expanded', String(state.builder.isBassOpen));
+    toggleBtn.classList.toggle('is-open', state.builder.isBassOpen);
+    toggleBtn.classList.toggle('is-has-bass', Boolean(hasCustomBass));
+    drawer.classList.toggle('hidden', !state.builder.isBassOpen);
+
+    if (!state.builder.isBassOpen) return;
+
+    const rootObj = ROOT_OPTIONS[state.builder.rootIdx] || ROOT_OPTIONS[0];
+    const qualityObj = QUALITY_OPTIONS[state.builder.qualityIdx] || QUALITY_OPTIONS[9];
+
+    const invDefs = [];
+    const seenInvPcs = new Set();
+    const addInversionBtn = (semiList, invLabel) => {
+      const match = qualityObj.intervals.find((iv) => semiList.includes(iv.semi));
+      if (!match) return;
+      const targetPc = (rootObj.pc + match.semi) % 12;
+      if (targetPc === rootObj.pc || seenInvPcs.has(targetPc)) return;
+      seenInvPcs.add(targetPc);
+      const bIdx = BASS_OPTIONS.findIndex((b) => b.pc === targetPc);
+      if (bIdx > 0) {
+        invDefs.push({ label: invLabel, note: getBuilderNoteLabel(targetPc), bassIdx: bIdx });
       }
-      onBuilderChanged(true);
     };
 
-    // Click any item inside a wheel track to snap to it
-    ['wheelTrackRoot', 'wheelTrackQuality', 'wheelTrackBass'].forEach((trackId) => {
-      const track = document.getElementById(trackId);
-      if (!track) return;
-      track.addEventListener('click', (e) => {
-        if (Date.now() < suppressClickUntil) return;
-        const btn = e.target.closest('.wheel-item');
+    addInversionBtn([3, 4], '3음');
+    addInversionBtn([6, 7, 8], '5음');
+    const isSixthChord = qualityObj.id === '6' || qualityObj.id === 'm6';
+    addInversionBtn([9, 10, 11], isSixthChord ? '6음' : '7음');
+
+    const rootBtnHtml =
+      `<button type="button" class="builder-bass-chip ${state.builder.bassIdx === 0 ? 'is-active' : ''}" ` +
+      `data-bass-idx="0" aria-pressed="${state.builder.bassIdx === 0}">기본(Root)</button>`;
+
+    const invBtnsHtml = invDefs
+      .map((inv) => {
+        const isActive = state.builder.bassIdx === inv.bassIdx;
+        return (
+          `<button type="button" class="builder-bass-chip builder-bass-inv-btn ${isActive ? 'is-active' : ''}" ` +
+          `data-bass-idx="${inv.bassIdx}" aria-pressed="${isActive}" title="${inv.label} 전위 (/${inv.note})">` +
+          `${inv.label} (${inv.note})` +
+          `</button>`
+        );
+      })
+      .join('');
+
+    const noteChipsHtml = ROOT_OPTIONS.map((rOpt) => {
+      const bIdx = BASS_OPTIONS.findIndex((b) => b.pc === rOpt.pc);
+      const isActive = state.builder.bassIdx === bIdx;
+      const label = getBuilderNoteLabel(rOpt.pc);
+      return (
+        `<button type="button" class="builder-bass-chip ${isActive ? 'is-active' : ''}" ` +
+        `data-bass-idx="${bIdx}" aria-pressed="${isActive}" title="/${label} 베이스">` +
+        `/${label}` +
+        `</button>`
+      );
+    }).join('');
+
+    drawer.innerHTML =
+      `<div class="builder-bass-strip">` +
+      `${rootBtnHtml}` +
+      `${invBtnsHtml}` +
+      `<span class="builder-bass-divider" aria-hidden="true"></span>` +
+      `${noteChipsHtml}` +
+      `</div>`;
+  }
+
+  function initChordBuilderControls() {
+    const pianoEl = document.getElementById('builderRootPiano');
+    if (pianoEl) {
+      pianoEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.builder-piano-key');
         if (!btn) return;
-        setIndex(btn.dataset.wheelKind, Number(btn.dataset.wheelIdx));
+        const rIdx = Number(btn.dataset.rootIdx);
+        if (Number.isNaN(rIdx)) return;
+        const acc = getActiveTonicInfo().accidentalType;
+        state.builder.rootIdx = rIdx;
+        state.builder.preferSharp = acc === 'sharp';
+        state.builder.preferAccidental = acc === 'sharp' || acc === 'flat' ? acc : null;
+        onBuilderChanged(true);
       });
-    });
+    }
 
-    // ▲ / ▼ step buttons
-    document.querySelectorAll('.wheel-step-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const [kind, deltaStr] = btn.dataset.wheelStep.split(':');
-        const delta = Number(deltaStr);
-        setIndex(kind, getIndex(kind) + delta);
+    const qualityEl = document.getElementById('builderQualityGroups');
+    if (qualityEl) {
+      qualityEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.builder-quality-pill');
+        if (!btn) return;
+        const qIdx = Number(btn.dataset.qualityIdx);
+        if (Number.isNaN(qIdx) || qIdx < 0) return;
+        state.builder.qualityIdx = qIdx;
+        onBuilderChanged(true);
       });
-    });
+    }
 
-    // Mouse-wheel drum scrolling, touch/pointer drag, and keyboard arrows on viewport
-    document.querySelectorAll('.wheel-viewport').forEach((vp) => {
-      let lastStepAt = 0;
-      vp.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const now = Date.now();
-        if (now - lastStepAt < 55) return;
-        if (Math.abs(e.deltaY) < 4) return;
-        lastStepAt = now;
-        const kind = vp.dataset.wheelKind;
-        const dir = e.deltaY > 0 ? 1 : -1;
-        setIndex(kind, getIndex(kind) + dir);
-      }, { passive: false });
-
-      let dragPointerId = null;
-      let dragStartY = 0;
-      let dragStartIdx = 0;
-      let lastAppliedIdx = 0;
-      let didDrag = false;
-      let hasCaptured = false;
-
-      vp.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 && e.pointerType === 'mouse') return;
-        dragPointerId = e.pointerId;
-        dragStartY = e.clientY;
-        const kind = vp.dataset.wheelKind;
-        dragStartIdx = getIndex(kind);
-        lastAppliedIdx = dragStartIdx;
-        didDrag = false;
-        hasCaptured = false;
-        vp.classList.add('is-dragging');
+    const bassToggleBtn = document.getElementById('builderBassToggleBtn');
+    if (bassToggleBtn) {
+      bassToggleBtn.addEventListener('click', () => {
+        state.builder.isBassOpen = !state.builder.isBassOpen;
+        renderBuilderBassDrawer(buildChord(state.builder));
       });
+    }
 
-      vp.addEventListener('pointermove', (e) => {
-        if (dragPointerId === null || e.pointerId !== dragPointerId) return;
-        const dy = dragStartY - e.clientY;
-        if (!didDrag && Math.abs(dy) >= 6) {
-          didDrag = true;
-          if (!hasCaptured && vp.setPointerCapture) {
-            try {
-              vp.setPointerCapture(e.pointerId);
-              hasCaptured = true;
-            } catch (_) {
-              // ignore pointer capture errors
-            }
-          }
-        }
-        if (!didDrag) return;
-        const kind = vp.dataset.wheelKind;
-        const targetRawIdx = dragStartIdx + Math.round(dy / 28);
-        if (targetRawIdx !== lastAppliedIdx) {
-          lastAppliedIdx = targetRawIdx;
-          setIndex(kind, targetRawIdx);
-        }
+    const bassDrawer = document.getElementById('builderBassDrawer');
+    if (bassDrawer) {
+      bassDrawer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-bass-idx]');
+        if (!btn) return;
+        const bIdx = Number(btn.dataset.bassIdx);
+        if (Number.isNaN(bIdx)) return;
+        state.builder.bassIdx = bIdx;
+        onBuilderChanged(true);
       });
-
-      const endDrag = (e) => {
-        if (dragPointerId === null || e.pointerId !== dragPointerId) return;
-        if (didDrag) {
-          suppressClickUntil = Date.now() + 260;
-        }
-        if (hasCaptured && vp.releasePointerCapture) {
-          try {
-            vp.releasePointerCapture(e.pointerId);
-          } catch (_) {
-            // ignore release errors
-          }
-        }
-        dragPointerId = null;
-        didDrag = false;
-        hasCaptured = false;
-        vp.classList.remove('is-dragging');
-      };
-
-      vp.addEventListener('pointerup', endDrag);
-      vp.addEventListener('pointercancel', endDrag);
-
-      vp.addEventListener('keydown', (e) => {
-        const kind = vp.dataset.wheelKind;
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          e.stopPropagation();
-          setIndex(kind, getIndex(kind) + 1);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          e.stopPropagation();
-          setIndex(kind, getIndex(kind) - 1);
-        } else if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          const built = buildChord(state.builder);
-          playMidiList(built.midis, 1.95, 0.030);
-        }
-      });
-    });
+    }
   }
 
   let fretboardFlashTimer = null;
@@ -1618,8 +1788,7 @@
     }, 360);
   }
 
-  function syncBuilderGuitarFretboard(built) {
-    if (state.activeTab !== 'builder') return;
+  function syncGuitarFretboardFromBuilt(built, sourceTag) {
     state.activeModalScale = null;
     state.fretboardMode = 'root';
     state.activeVoicingPopup = null;
@@ -1630,7 +1799,7 @@
         qualityKey: built.guitarQuality,
         midis: built.midis,
         roman: null,
-        source: 'builder'
+        source: sourceTag
       };
     } else {
       state.activeGuitarChord = {
@@ -1639,7 +1808,7 @@
         qualityKey: 'maj7',
         midis: built.midis,
         roman: null,
-        source: 'builder'
+        source: sourceTag
       };
     }
     renderGuitarFretboard();
@@ -1648,11 +1817,125 @@
     flashFretboardCard();
   }
 
+  function syncBuilderGuitarFretboard(built) {
+    if (state.activeTab !== 'builder') return;
+    syncGuitarFretboardFromBuilt(built, 'builder');
+  }
+
+  function syncReharmonyGuitarFretboard(spec) {
+    if (state.activeTab !== 'reharmony' || !spec) return;
+    const built = buildChord(spec);
+    syncGuitarFretboardFromBuilt(built, 'reharmony');
+  }
+
+  function resetReharmonyState() {
+    state.reharmony.originals = {};
+    state.reharmony.previewSpec = null;
+    state.reharmony.previewSymbol = null;
+    const maxIdx = Math.max(0, state.progression.items.length - 1);
+    if (state.reharmony.selectedIdx > maxIdx) {
+      state.reharmony.selectedIdx = maxIdx;
+    }
+  }
+
+  function ensureReharmonyProgression() {
+    if (state.progression.items.length > 0) return;
+    applyPresetSelection('05-major-ii-v-i', { skipGuitarSync: true });
+  }
+
+  function populatePresetSelect() {
+    const select = document.getElementById('progPresetSelect');
+    if (!select) return;
+    const customOpt = `<option value="">직접 편집 (프리셋 미선택)</option>`;
+    const opts = PROGRESSION_PRESET_LIST
+      .map((p) => `<option value="${p.id}">${p.name}</option>`)
+      .join('');
+    select.innerHTML = customOpt + opts;
+    select.value = state.progression.activePresetId || '';
+  }
+
+  function retransposeActivePresetForKey() {
+    const presetId = state.progression.activePresetId;
+    if (!presetId) return;
+    const preset = PROGRESSION_PRESETS[presetId];
+    if (!preset) return;
+    const { tonicPc, accidentalType } = getActiveTonicInfo();
+    const basePc = typeof preset.basePc === 'number' ? preset.basePc : 0;
+    const shift = ((tonicPc - basePc) % 12 + 12) % 12;
+    state.progression.items = preset.items.map((item) =>
+      transposeBuilderSpec(item, shift, accidentalType)
+    );
+    if (state.progression.selectedSlotIdx >= state.progression.items.length) {
+      state.progression.selectedSlotIdx = state.progression.items.length - 1;
+    }
+    if (state.progression.selectedSlotIdx >= 0) {
+      const selSpec = state.progression.items[state.progression.selectedSlotIdx];
+      state.builder.rootIdx = selSpec.rootIdx;
+      state.builder.qualityIdx = selSpec.qualityIdx;
+      state.builder.tensions = cloneBuilderSpec(selSpec).tensions;
+      state.builder.bassIdx = selSpec.bassIdx || 0;
+      state.builder.preferSharp = !!selSpec.preferSharp;
+      state.builder.preferAccidental = selSpec.preferAccidental || (selSpec.preferSharp ? 'sharp' : null);
+    }
+    resetReharmonyState();
+  }
+
+  function applyPresetSelection(presetId, options) {
+    const selectEl = document.getElementById('progPresetSelect');
+    const preset = presetId ? PROGRESSION_PRESETS[presetId] : null;
+    if (!preset) {
+      state.progression.activePresetId = null;
+      if (selectEl) selectEl.value = '';
+      renderProgressionPad();
+      renderReharmonyPanel();
+      return;
+    }
+
+    stopProgressionPlayback(true);
+    state.progression.activePresetId = preset.id;
+    if (selectEl) {
+      selectEl.value = preset.id;
+    }
+    if (!(options && options.preserveSelection)) {
+      state.progression.selectedSlotIdx = -1;
+      state.reharmony.selectedIdx = 0;
+    }
+
+    retransposeActivePresetForKey();
+    renderChordBuilder();
+    renderProgressionPad();
+    renderReharmonyPanel();
+
+    if (!(options && options.skipGuitarSync) && state.activeTab === 'reharmony') {
+      const targetSpec = state.progression.items[state.reharmony.selectedIdx] || state.progression.items[0];
+      if (targetSpec) syncReharmonyGuitarFretboard(targetSpec);
+    }
+  }
+
+  function getReharmonyKeyContext() {
+    const info = getActiveTonicInfo();
+    return {
+      keyRootName: info.tonicNote,
+      mode: state.mode,
+      keyBadge: info.keyBadge,
+      accidentalType: info.accidentalType
+    };
+  }
+
   function onBuilderChanged(shouldAutoPlay) {
     const selIdx = state.progression.selectedSlotIdx;
     if (selIdx >= 0 && selIdx < state.progression.items.length) {
-      state.progression.items[selIdx] = cloneBuilderSpec(state.builder);
+      const editedSpec = cloneBuilderSpec(state.builder);
+      editedSpec.roman = null;
+      state.progression.items[selIdx] = editedSpec;
+      state.progression.activePresetId = null;
+      if (state.reharmony.originals[selIdx]) {
+        delete state.reharmony.originals[selIdx];
+      }
+      state.reharmony.previewSpec = null;
+      state.reharmony.previewSymbol = null;
       renderProgressionPad();
+      renderReharmonyPanel();
     }
     const built = buildChord(state.builder);
     renderChordBuilder();
@@ -1665,10 +1948,10 @@
   function renderChordBuilder() {
     const built = buildChord(state.builder);
 
-    // Update wheel positions
-    updateWheelColumn('wheelTrackRoot', state.builder.rootIdx);
-    updateWheelColumn('wheelTrackQuality', state.builder.qualityIdx);
-    updateWheelColumn('wheelTrackBass', state.builder.bassIdx);
+    // Update Root Piano, Quality Pills, and Slash Bass Drawer
+    renderBuilderRootPiano();
+    renderBuilderQualityPills();
+    renderBuilderBassDrawer(built);
 
     // Preview Bar
     document.getElementById('builderChordSymbol').textContent = built.symbol;
@@ -1727,6 +2010,11 @@
       )
       .join('');
 
+    const formulaEl = document.getElementById('builderChordFormula');
+    if (formulaEl) {
+      formulaEl.textContent = built.formula || '';
+    }
+
     tonesEl.querySelectorAll('.builder-tone-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const idx = Number(chip.dataset.toneIdx);
@@ -1748,6 +2036,7 @@
     state.progression.activeStepIdx = -1;
     if (wasPlaying && !skipRender) {
       renderProgressionPad();
+      renderReharmonySeqGrid();
     }
   }
 
@@ -1780,6 +2069,7 @@
 
       state.progression.activeStepIdx = step;
       renderProgressionPad();
+      renderReharmonySeqGrid();
 
       const spec = state.progression.items[step];
       const built = buildChord(spec);
@@ -1803,11 +2093,12 @@
     return {
       tonicNote,
       tonicPc: noteToPitchClass(tonicNote),
+      accidentalType: variant.accidentalType || 'none',
       keyBadge: state.mode === 'major' ? variant.majorLabel : variant.minorLabel
     };
   }
 
-  function transposeBuilderSpec(spec, semitones) {
+  function transposeBuilderSpec(spec, semitones, keyAccidentalType) {
     const shift = ((semitones % 12) + 12) % 12;
     const baseRootPc = ROOT_OPTIONS[spec.rootIdx] ? ROOT_OPTIONS[spec.rootIdx].pc : 0;
     const nextRootPc = (baseRootPc + shift) % 12;
@@ -1818,6 +2109,19 @@
       const foundBass = BASS_OPTIONS.findIndex((b) => b.pc === nextBassPc);
       nextBassIdx = foundBass > 0 ? foundBass : 0;
     }
+
+    const romanStr = spec.roman || '';
+    let preferAccidental = null;
+    if (romanStr.startsWith('#') || romanStr.startsWith('♯')) {
+      preferAccidental = 'sharp';
+    } else if (romanStr.startsWith('♭') || romanStr.startsWith('b')) {
+      preferAccidental = 'flat';
+    } else if (keyAccidentalType === 'sharp' || keyAccidentalType === 'flat') {
+      preferAccidental = keyAccidentalType;
+    } else if (spec.preferAccidental || spec.preferSharp) {
+      preferAccidental = spec.preferAccidental || 'sharp';
+    }
+
     return {
       rootIdx: nextRootIdx >= 0 ? nextRootIdx : 0,
       qualityIdx: spec.qualityIdx,
@@ -1826,7 +2130,10 @@
         eleventh: spec.tensions ? spec.tensions.eleventh : null,
         thirteenth: spec.tensions ? spec.tensions.thirteenth : null
       },
-      bassIdx: nextBassIdx
+      bassIdx: nextBassIdx,
+      roman: spec.roman || null,
+      preferSharp: preferAccidental === 'sharp',
+      preferAccidental
     };
   }
 
@@ -1836,6 +2143,27 @@
     const presetLabel = document.getElementById('progPresetLabel');
     if (presetLabel) {
       presetLabel.textContent = `프리셋 (${getActiveTonicInfo().keyBadge})`;
+    }
+
+    const presetSelect = document.getElementById('progPresetSelect');
+    const activePreset = state.progression.activePresetId
+      ? PROGRESSION_PRESETS[state.progression.activePresetId]
+      : null;
+    if (presetSelect) {
+      presetSelect.value = activePreset ? activePreset.id : '';
+    }
+
+    const bannerEl = document.getElementById('progPresetInfoBanner');
+    const formulaEl = document.getElementById('progBannerFormula');
+    const descEl = document.getElementById('progBannerDesc');
+    if (bannerEl && formulaEl && descEl) {
+      if (activePreset) {
+        formulaEl.textContent = formatRomanDisplay(activePreset.formula);
+        descEl.textContent = activePreset.description;
+        bannerEl.classList.remove('hidden');
+      } else {
+        bannerEl.classList.add('hidden');
+      }
     }
 
     const playBtn = document.getElementById('progPlayBtn');
@@ -1855,15 +2183,18 @@
     bpmRange.value = String(state.progression.bpm);
     document.getElementById('progBpmLabel').textContent = String(state.progression.bpm);
 
+    const keyCtx = getReharmonyKeyContext();
     const grid = document.getElementById('progressionGrid');
     const slotsHtml = items
       .map((spec, idx) => {
         const built = buildChord(spec);
+        const romanLabel = formatRomanDisplay(spec.roman || analyzeChordInKey(spec, items[idx + 1] || null, keyCtx).roman);
         const isSelected = state.progression.selectedSlotIdx === idx;
         const isPlaying = state.progression.isPlaying && state.progression.activeStepIdx === idx;
         return (
-          `<div class="prog-slot-card ${isSelected ? 'is-selected' : ''} ${isPlaying ? 'is-playing' : ''}" data-prog-idx="${idx}" tabindex="0" role="button" aria-pressed="${isSelected}" title="${built.symbol} 선택 및 불러오기">` +
+          `<div class="prog-slot-card ${isSelected ? 'is-selected' : ''} ${isPlaying ? 'is-playing' : ''}" data-prog-idx="${idx}" tabindex="0" role="button" aria-pressed="${isSelected}" title="${built.symbol} (${romanLabel}) 선택 및 불러오기">` +
           `<span class="prog-slot-num">${idx + 1}</span>` +
+          `<span class="prog-slot-roman">${romanLabel}</span>` +
           `<button type="button" class="prog-slot-remove" data-remove-idx="${idx}" title="삭제" aria-label="${built.symbol} 삭제">✕</button>` +
           `<span class="prog-slot-symbol">${built.symbol}</span>` +
           `<span class="prog-slot-sub">${built.tones.map((t) => t.noteName).slice(0, 4).join('·')}</span>` +
@@ -1891,6 +2222,8 @@
         state.builder.qualityIdx = spec.qualityIdx;
         state.builder.tensions = cloneBuilderSpec(spec).tensions;
         state.builder.bassIdx = spec.bassIdx || 0;
+        state.builder.preferSharp = !!spec.preferSharp;
+        state.builder.preferAccidental = spec.preferAccidental || (spec.preferSharp ? 'sharp' : null);
         const built = buildChord(state.builder);
         renderChordBuilder();
         renderProgressionPad();
@@ -1926,13 +2259,16 @@
         e.preventDefault();
         const idx = Number(rmBtn.dataset.removeIdx);
         stopProgressionPlayback(true);
+        state.progression.activePresetId = null;
         state.progression.items.splice(idx, 1);
         if (state.progression.selectedSlotIdx === idx) {
           state.progression.selectedSlotIdx = -1;
         } else if (state.progression.selectedSlotIdx > idx) {
           state.progression.selectedSlotIdx -= 1;
         }
+        resetReharmonyState();
         renderProgressionPad();
+        renderReharmonyPanel();
       });
     });
 
@@ -1947,22 +2283,318 @@
   function addCurrentBuilderToProgression() {
     if (state.progression.items.length >= 16) return;
     stopProgressionPlayback(true);
-    state.progression.items.push(cloneBuilderSpec(state.builder));
+    state.progression.activePresetId = null;
+    const newSpec = cloneBuilderSpec(state.builder);
+    newSpec.roman = null;
+    state.progression.items.push(newSpec);
     state.progression.selectedSlotIdx = state.progression.items.length - 1;
+    state.reharmony.previewSpec = null;
+    state.reharmony.previewSymbol = null;
     renderProgressionPad();
+    renderReharmonyPanel();
     const built = buildChord(state.builder);
     playMidiList(built.midis, 1.95, 0.030);
   }
 
+  function renderReharmonySeqGrid() {
+    const seqGrid = document.getElementById('reharmSeqGrid');
+    const keyBadge = document.getElementById('reharmKeyBadge');
+    const playBtn = document.getElementById('reharmPlayBtn');
+    const resetAllBtn = document.getElementById('reharmResetAllBtn');
+    if (!seqGrid) return;
+
+    const keyCtx = getReharmonyKeyContext();
+    keyBadge.textContent = `${keyCtx.keyBadge} ${keyCtx.mode === 'major' ? 'Major' : 'Minor'} 기준`;
+
+    if (playBtn) {
+      playBtn.classList.toggle('is-playing', state.progression.isPlaying);
+      playBtn.textContent = state.progression.isPlaying ? '■ 정지' : '▶ 진행 재생';
+      playBtn.disabled = state.progression.items.length === 0;
+    }
+
+    const origCount = Object.keys(state.reharmony.originals).length;
+    if (resetAllBtn) {
+      resetAllBtn.disabled = origCount === 0;
+    }
+
+    const items = state.progression.items;
+    if (!items.length) {
+      seqGrid.innerHTML = `<p class="card-sub">진행 패드가 비어 있습니다.</p>`;
+      return;
+    }
+
+    seqGrid.innerHTML = items
+      .map((spec, idx) => {
+        const built = buildChord(spec);
+        const nextSpec = items[idx + 1] || null;
+        const analysis = analyzeChordInKey(spec, nextSpec, keyCtx);
+        const isSelected = state.reharmony.selectedIdx === idx;
+        const isPlaying = state.progression.isPlaying && state.progression.activeStepIdx === idx;
+        const origSpec = state.reharmony.originals[idx];
+        const origBuilt = origSpec ? buildChord(origSpec) : null;
+
+        const origHtml = origBuilt
+          ? `<div class="reharm-seq-orig-row">` +
+            `<span class="reharm-seq-orig-badge">기존: ${origBuilt.symbol}</span>` +
+            `<button type="button" class="reharm-seq-revert-mini" data-reharm-revert="${idx}" title="원래 코드(${origBuilt.symbol})로 복구">원복</button>` +
+            `</div>`
+          : '';
+
+        return (
+          `<div class="reharm-seq-card-btn ${isSelected ? 'is-selected' : ''} ${isPlaying ? 'is-playing' : ''}" ` +
+          `data-reharm-slot="${idx}" tabindex="0" role="button" aria-pressed="${isSelected}">` +
+          `<div class="reharm-seq-top">` +
+          `<span class="reharm-seq-num">#${idx + 1}</span>` +
+          `<span class="reharm-seq-roman">${formatRomanDisplay(analysis.roman)}</span>` +
+          `</div>` +
+          `<span class="reharm-seq-symbol">${built.symbol}</span>` +
+          origHtml +
+          `</div>`
+        );
+      })
+      .join('');
+
+    seqGrid.querySelectorAll('.reharm-seq-card-btn').forEach((card) => {
+      const selectSlot = () => {
+        const idx = Number(card.dataset.reharmSlot);
+        const spec = state.progression.items[idx];
+        if (!spec) return;
+        state.reharmony.selectedIdx = idx;
+        state.reharmony.previewSpec = null;
+        state.reharmony.previewSymbol = null;
+        renderReharmonyPanel();
+        syncReharmonyGuitarFretboard(spec);
+        const built = buildChord(spec);
+        playMidiList(built.midis, 1.95, 0.030);
+      };
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.reharm-seq-revert-mini')) return;
+        selectSlot();
+      });
+
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('.reharm-seq-revert-mini')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectSlot();
+        }
+      });
+    });
+
+    seqGrid.querySelectorAll('.reharm-seq-revert-mini').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.reharmRevert);
+        const origSpec = state.reharmony.originals[idx];
+        if (!origSpec) return;
+        stopProgressionPlayback(true);
+        state.progression.items[idx] = cloneBuilderSpec(origSpec);
+        delete state.reharmony.originals[idx];
+        state.reharmony.selectedIdx = idx;
+        state.reharmony.previewSpec = null;
+        state.reharmony.previewSymbol = null;
+        if (state.progression.selectedSlotIdx === idx) {
+          state.builder.rootIdx = origSpec.rootIdx;
+          state.builder.qualityIdx = origSpec.qualityIdx;
+          state.builder.tensions = cloneBuilderSpec(origSpec).tensions;
+          state.builder.bassIdx = origSpec.bassIdx || 0;
+          renderChordBuilder();
+        }
+        renderProgressionPad();
+        renderReharmonyPanel();
+        syncReharmonyGuitarFretboard(origSpec);
+        playMidiList(buildChord(origSpec).midis, 1.95, 0.030);
+      });
+    });
+  }
+
+  function renderReharmonyExplanation(cand) {
+    const card = document.getElementById('reharmExplainCard');
+    if (!card) return;
+    if (!cand) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+    document.getElementById('reharmExplainSymbol').textContent = cand.symbol;
+    document.getElementById('reharmExplainRoman').textContent = formatRomanDisplay(cand.roman);
+    const tagEl = document.getElementById('reharmExplainTag');
+    tagEl.textContent = cand.tag;
+    tagEl.className = `reharm-sub-tag ${cand.tagClass || 'tag-diatonic'}`;
+    document.getElementById('reharmExplainTones').textContent = cand.tonesText;
+    document.getElementById('reharmExplainText').textContent = cand.explanation;
+  }
+
+  function renderReharmonyPanel() {
+    const seqGrid = document.getElementById('reharmSeqGrid');
+    const analysisCard = document.getElementById('reharmAnalysisCard');
+    const candGrid = document.getElementById('reharmCandidatesGrid');
+    if (!seqGrid || !analysisCard || !candGrid) return;
+
+    if (state.activeTab === 'reharmony' && state.progression.items.length === 0) {
+      ensureReharmonyProgression();
+    }
+
+    const items = state.progression.items;
+    if (items.length > 0 && (state.reharmony.selectedIdx < 0 || state.reharmony.selectedIdx >= items.length)) {
+      state.reharmony.selectedIdx = Math.min(Math.max(0, state.reharmony.selectedIdx), items.length - 1);
+    }
+
+    renderReharmonySeqGrid();
+
+    if (!items.length) {
+      document.getElementById('reharmSlotLabel').textContent = '분석 대상 없음';
+      document.getElementById('reharmTargetSymbol').textContent = '—';
+      document.getElementById('reharmRomanBadge').textContent = '—';
+      document.getElementById('reharmFuncBadge').textContent = '—';
+      document.getElementById('reharmOriginBadge').textContent = '—';
+      document.getElementById('reharmTonesText').textContent = '—';
+      document.getElementById('reharmFuncDesc').textContent = '코드 진행 패드에 코드를 추가하면 화성 분석이 표시됩니다.';
+      document.getElementById('reharmCountBadge').textContent = '0개';
+      candGrid.innerHTML = '';
+      renderReharmonyExplanation(null);
+      return;
+    }
+
+    const selIdx = state.reharmony.selectedIdx;
+    const spec = items[selIdx];
+    const nextSpec = items[selIdx + 1] || null;
+    const keyCtx = getReharmonyKeyContext();
+    const result = getSubstitutions(spec, nextSpec, keyCtx);
+    const { analysis, candidates } = result;
+
+    document.getElementById('reharmSlotLabel').textContent = `#${selIdx + 1} 분석 대상${analysis.resolutionHint ? ' · ' + analysis.resolutionHint : ''}`;
+    document.getElementById('reharmTargetSymbol').textContent = analysis.symbol;
+    document.getElementById('reharmRomanBadge').textContent = formatRomanDisplay(analysis.roman);
+
+    const funcBadge = document.getElementById('reharmFuncBadge');
+    funcBadge.textContent = analysis.funcBadge;
+    funcBadge.className = `reharm-func-pill ${analysis.funcCssClass}`;
+
+    const unifiedFuncTag = document.getElementById('reharmUnifiedFuncTag');
+    if (unifiedFuncTag) {
+      unifiedFuncTag.textContent = analysis.funcBadge;
+    }
+    const countBadge = document.getElementById('reharmCountBadge');
+    if (countBadge) {
+      countBadge.textContent = `${candidates.length}개`;
+    }
+
+    document.getElementById('reharmOriginBadge').textContent = analysis.origin;
+    document.getElementById('reharmTonesText').textContent = analysis.tonesText;
+    document.getElementById('reharmFuncDesc').textContent = `${analysis.funcKo} — ${analysis.summary}`;
+
+    const activeCand = candidates.find((c) => c.symbol === state.reharmony.previewSymbol) || candidates[0] || null;
+    if (activeCand) {
+      state.reharmony.previewSpec = activeCand.spec;
+      state.reharmony.previewSymbol = activeCand.symbol;
+    } else {
+      state.reharmony.previewSpec = null;
+      state.reharmony.previewSymbol = null;
+    }
+
+    const candidateMap = new Map();
+    candGrid.innerHTML = candidates
+      .map((cand) => {
+        const key = formatSpecKey(cand.spec);
+        candidateMap.set(key, cand);
+        const isPreview = activeCand && activeCand.symbol === cand.symbol;
+        const isApplied = cand.symbol === result.currentSymbol;
+        return (
+          `<div class="reharm-sub-card ${isPreview ? 'is-previewing' : ''} ${isApplied ? 'is-applied' : ''}" ` +
+          `data-cand-key="${key}" tabindex="0" role="button" aria-pressed="${isPreview}" title="${cand.symbol} (${formatRomanDisplay(cand.roman)}) 미리듣기 · 지판 확인">` +
+          `<div class="reharm-sub-top">` +
+          `<strong class="reharm-sub-symbol">${cand.symbol}</strong>` +
+          `<span class="reharm-sub-roman">${formatRomanDisplay(cand.roman)}</span>` +
+          `</div>` +
+          `<span class="reharm-sub-tag ${cand.tagClass || 'tag-diatonic'}">${cand.tag}</span>` +
+          `<button type="button" class="reharm-apply-btn ${isApplied ? 'is-applied' : ''}" data-apply-key="${key}">` +
+          `${isApplied ? '적용됨 ✓' : '패드에 적용'}` +
+          `</button>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    renderReharmonyExplanation(activeCand);
+
+    candGrid.querySelectorAll('.reharm-sub-card').forEach((card) => {
+      const previewCandidate = () => {
+        const cand = candidateMap.get(card.dataset.candKey);
+        if (!cand) return;
+        state.reharmony.previewSpec = cand.spec;
+        state.reharmony.previewSymbol = cand.symbol;
+        candGrid.querySelectorAll('.reharm-sub-card').forEach((c) => {
+          const matched = c === card;
+          c.classList.toggle('is-previewing', matched);
+          c.setAttribute('aria-pressed', String(matched));
+        });
+        renderReharmonyExplanation(cand);
+        syncReharmonyGuitarFretboard(cand.spec);
+        const built = buildChord(cand.spec);
+        playMidiList(built.midis, 1.95, 0.030);
+      };
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.reharm-apply-btn')) return;
+        previewCandidate();
+      });
+
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('.reharm-apply-btn')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          previewCandidate();
+        }
+      });
+    });
+
+    candGrid.querySelectorAll('.reharm-apply-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cand = candidateMap.get(btn.dataset.applyKey);
+        if (!cand) return;
+        const targetIdx = state.reharmony.selectedIdx;
+        if (targetIdx < 0 || targetIdx >= state.progression.items.length) return;
+
+        stopProgressionPlayback(true);
+        state.progression.activePresetId = null;
+        if (!state.reharmony.originals[targetIdx]) {
+          state.reharmony.originals[targetIdx] = cloneBuilderSpec(state.progression.items[targetIdx]);
+        }
+        const replacedSpec = cloneBuilderSpec(cand.spec);
+        replacedSpec.roman = cand.roman || null;
+        state.progression.items[targetIdx] = replacedSpec;
+        state.reharmony.previewSpec = null;
+        state.reharmony.previewSymbol = null;
+
+        if (state.progression.selectedSlotIdx === targetIdx) {
+          state.builder.rootIdx = cand.spec.rootIdx;
+          state.builder.qualityIdx = cand.spec.qualityIdx;
+          state.builder.tensions = cloneBuilderSpec(cand.spec).tensions;
+          state.builder.bassIdx = cand.spec.bassIdx || 0;
+          renderChordBuilder();
+        }
+
+        renderProgressionPad();
+        renderReharmonyPanel();
+        syncReharmonyGuitarFretboard(cand.spec);
+        const built = buildChord(cand.spec);
+        playMidiList(built.midis, 1.95, 0.030);
+      });
+    });
+  }
+
   function setActiveTab(tabName) {
-    const next = ['diatonic', 'modal', 'builder'].includes(tabName) ? tabName : 'diatonic';
+    const next = ['diatonic', 'modal', 'builder', 'reharmony'].includes(tabName) ? tabName : 'diatonic';
     if (state.activeTab === 'modal' && next !== 'modal' && state.activeModalScale) {
       state.activeModalScale = null;
       renderMiniPiano();
     }
-    if (state.activeTab === 'builder' && next !== 'builder') {
+    if ((state.activeTab === 'builder' || state.activeTab === 'reharmony') && next !== 'builder' && next !== 'reharmony') {
       stopProgressionPlayback();
-      if (state.activeGuitarChord && state.activeGuitarChord.source === 'builder') {
+      if (state.activeGuitarChord && (state.activeGuitarChord.source === 'builder' || state.activeGuitarChord.source === 'reharmony')) {
         state.activeGuitarChord = null;
         state.activeVoicingPopup = null;
         renderGuitarFretboard();
@@ -1976,10 +2608,19 @@
     } catch (_) {
       // ignore storage errors
     }
+    if (next === 'reharmony') {
+      ensureReharmonyProgression();
+      state.reharmony.previewSpec = null;
+      state.reharmony.previewSymbol = null;
+      renderReharmonyPanel();
+    }
     renderTabState();
     if (next === 'builder') {
       const built = buildChord(state.builder);
       syncBuilderGuitarFretboard(built);
+    } else if (next === 'reharmony') {
+      const targetSpec = state.progression.items[state.reharmony.selectedIdx] || state.progression.items[0];
+      if (targetSpec) syncReharmonyGuitarFretboard(targetSpec);
     }
   }
 
@@ -2000,12 +2641,15 @@
     state.activeSecondaryKey = null;
     state.activeGuitarChord = null;
     state.activeVoicingPopup = null;
+    state.reharmony.previewSpec = null;
+    state.reharmony.previewSymbol = null;
 
     // Update Modal Diatonic Chords key ONLY when a Major (장조) key is selected
     if (nextMode === 'major') {
       state.modalMajorPosIndex = nextPos;
     }
 
+    retransposeActivePresetForKey();
     renderAll();
     flashFretboardCard();
 
@@ -2043,6 +2687,7 @@
       state.modalMajorPosIndex = state.positionIndex;
     }
 
+    retransposeActivePresetForKey();
     renderAll();
   }
 
@@ -2054,6 +2699,7 @@
     renderModalDiatonicPanel();
     renderChordBuilder();
     renderProgressionPad();
+    renderReharmonyPanel();
     renderGuitarFretboard();
     renderVoicingPopup();
     renderMiniPiano();
@@ -2075,6 +2721,24 @@
       wheelModal.addEventListener('click', (e) => {
         if (e.target === wheelModal) {
           closeWheelModal();
+        }
+      });
+    }
+
+    // Enlarged Modal Diatonic Chords Modal
+    const modalChordsMaxBtn = document.getElementById('modalChordsMaxBtn');
+    const modalChordsExpandModal = document.getElementById('modalChordsExpandModal');
+    const modalChordsExpandCloseBtn = document.getElementById('modalChordsExpandCloseBtn');
+    if (modalChordsMaxBtn) {
+      modalChordsMaxBtn.addEventListener('click', openModalChordsExpand);
+    }
+    if (modalChordsExpandCloseBtn) {
+      modalChordsExpandCloseBtn.addEventListener('click', closeModalChordsExpand);
+    }
+    if (modalChordsExpandModal) {
+      modalChordsExpandModal.addEventListener('click', (e) => {
+        if (e.target === modalChordsExpandModal) {
+          closeModalChordsExpand();
         }
       });
     }
@@ -2104,16 +2768,28 @@
       setActiveTab(nextTab);
     });
 
+    const setCoreMiEnabled = (enabled) => {
+      state.showCoreMI = Boolean(enabled);
+      const isMajorActive = state.mode === 'major';
+      const inlineToggle = document.getElementById('modalCoreMiToggle');
+      const expandToggle = document.getElementById('modalExpandCoreMiToggle');
+      if (inlineToggle) inlineToggle.checked = state.showCoreMI;
+      if (expandToggle) expandToggle.checked = state.showCoreMI;
+      const inlineWrap = document.getElementById('modalTableWrap');
+      const expandWrap = document.getElementById('modalExpandTableWrap');
+      if (inlineWrap) inlineWrap.classList.toggle('show-core-mi', isMajorActive && state.showCoreMI);
+      if (expandWrap) expandWrap.classList.toggle('show-core-mi', isMajorActive && state.showCoreMI);
+    };
+
     const miToggle = document.getElementById('modalCoreMiToggle');
+    const expandMiToggle = document.getElementById('modalExpandCoreMiToggle');
     if (miToggle) {
       miToggle.checked = state.showCoreMI;
-      miToggle.addEventListener('change', () => {
-        state.showCoreMI = miToggle.checked;
-        const tableWrap = document.getElementById('modalTableWrap');
-        if (tableWrap) {
-          tableWrap.classList.toggle('show-core-mi', state.showCoreMI);
-        }
-      });
+      miToggle.addEventListener('change', () => setCoreMiEnabled(miToggle.checked));
+    }
+    if (expandMiToggle) {
+      expandMiToggle.checked = state.showCoreMI;
+      expandMiToggle.addEventListener('change', () => setCoreMiEnabled(expandMiToggle.checked));
     }
 
     // Chord Builder Controls
@@ -2127,6 +2803,8 @@
       state.builder.qualityIdx = 9; // Δ7
       state.builder.tensions = { ninth: null, eleventh: null, thirteenth: null };
       state.builder.bassIdx = 0;
+      state.builder.preferSharp = false;
+      state.builder.preferAccidental = null;
       onBuilderChanged(true);
     });
 
@@ -2136,28 +2814,89 @@
     });
 
     // Progression Pad Controls
-    document.querySelectorAll('.prog-preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const preset = PROGRESSION_PRESETS[btn.dataset.preset];
-        if (!preset) return;
-        stopProgressionPlayback(true);
-        const { tonicPc } = getActiveTonicInfo();
-        const basePc = typeof preset.basePc === 'number' ? preset.basePc : 0;
-        const shift = ((tonicPc - basePc) % 12 + 12) % 12;
-        state.progression.selectedSlotIdx = -1;
-        state.progression.items = preset.items.map((item) => transposeBuilderSpec(item, shift));
-        renderChordBuilder();
-        renderProgressionPad();
+    const presetSelect = document.getElementById('progPresetSelect');
+    if (presetSelect) {
+      presetSelect.addEventListener('change', (e) => {
+        applyPresetSelection(e.target.value);
       });
-    });
+    }
+
+    const cyclePreset = (delta) => {
+      if (!PROGRESSION_PRESET_LIST.length) return;
+      const activeId = state.progression.activePresetId || (presetSelect ? presetSelect.value : '');
+      const curIdx = PROGRESSION_PRESET_LIST.findIndex((p) => p.id === activeId);
+      const total = PROGRESSION_PRESET_LIST.length;
+      const nextIdx = curIdx < 0
+        ? (delta >= 0 ? 0 : total - 1)
+        : (curIdx + delta + total) % total;
+      const nextId = PROGRESSION_PRESET_LIST[nextIdx].id;
+      if (presetSelect) {
+        presetSelect.value = nextId;
+      }
+      applyPresetSelection(nextId);
+    };
+
+    const prevPresetBtn = document.getElementById('progPresetPrevBtn');
+    const nextPresetBtn = document.getElementById('progPresetNextBtn');
+    if (prevPresetBtn) {
+      prevPresetBtn.addEventListener('click', () => cyclePreset(-1));
+    }
+    if (nextPresetBtn) {
+      nextPresetBtn.addEventListener('click', () => cyclePreset(1));
+    }
 
     document.getElementById('progClearBtn').addEventListener('click', () => {
       stopProgressionPlayback(true);
+      state.progression.activePresetId = null;
       state.progression.selectedSlotIdx = -1;
       state.progression.items = [];
+      state.reharmony.selectedIdx = 0;
+      resetReharmonyState();
       renderChordBuilder();
       renderProgressionPad();
+      renderReharmonyPanel();
     });
+
+    const reharmPlayBtn = document.getElementById('reharmPlayBtn');
+    if (reharmPlayBtn) {
+      reharmPlayBtn.addEventListener('click', () => {
+        if (state.progression.isPlaying) {
+          stopProgressionPlayback();
+        } else {
+          startProgressionPlayback();
+        }
+      });
+    }
+
+    const reharmResetAllBtn = document.getElementById('reharmResetAllBtn');
+    if (reharmResetAllBtn) {
+      reharmResetAllBtn.addEventListener('click', () => {
+        const origEntries = Object.entries(state.reharmony.originals);
+        if (!origEntries.length) return;
+        stopProgressionPlayback(true);
+        origEntries.forEach(([idxStr, origSpec]) => {
+          const idx = Number(idxStr);
+          if (idx >= 0 && idx < state.progression.items.length) {
+            state.progression.items[idx] = cloneBuilderSpec(origSpec);
+            if (state.progression.selectedSlotIdx === idx) {
+              state.builder.rootIdx = origSpec.rootIdx;
+              state.builder.qualityIdx = origSpec.qualityIdx;
+              state.builder.tensions = cloneBuilderSpec(origSpec).tensions;
+              state.builder.bassIdx = origSpec.bassIdx || 0;
+            }
+          }
+        });
+        resetReharmonyState();
+        renderChordBuilder();
+        renderProgressionPad();
+        renderReharmonyPanel();
+        const targetSpec = state.progression.items[state.reharmony.selectedIdx];
+        if (targetSpec) {
+          syncReharmonyGuitarFretboard(targetSpec);
+          playMidiList(buildChord(targetSpec).midis, 1.95, 0.030);
+        }
+      });
+    }
 
     document.getElementById('progPlayBtn').addEventListener('click', () => {
       if (state.progression.isPlaying) {
@@ -2189,11 +2928,6 @@
       tabBtn.addEventListener('click', () => {
         setActiveTab(tabBtn.dataset.panelTab);
       });
-    });
-
-    // Quick switch to relative Major inside the Minor-disabled banner
-    document.getElementById('modalSwitchToMajorBtn').addEventListener('click', () => {
-      selectKey(state.positionIndex, 'major', true);
     });
 
     // Fixed-position Major / Relative Minor toggles
@@ -2293,7 +3027,11 @@
 
     // Keyboard shortcuts: Left/Right arrows rotate around the Circle of Fifths, Up/Down toggle Major/Minor
     document.addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      if (e.key === 'Escape' && state.isModalChordsExpandOpen) {
+        closeModalChordsExpand();
+        return;
+      }
       if (e.key === 'Escape' && state.isWheelModalOpen) {
         closeWheelModal();
         return;
@@ -2325,8 +3063,16 @@
   // Init
   // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
-    initWheelPickers();
+    populatePresetSelect();
+    retransposeActivePresetForKey();
+    initChordBuilderControls();
     bindGlobalControls();
     renderAll();
+    if (state.activeTab === 'reharmony') {
+      const targetSpec = state.progression.items[state.reharmony.selectedIdx] || state.progression.items[0];
+      if (targetSpec) syncReharmonyGuitarFretboard(targetSpec);
+    } else if (state.activeTab === 'builder') {
+      syncBuilderGuitarFretboard(buildChord(state.builder));
+    }
   });
 })();

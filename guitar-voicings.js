@@ -34,6 +34,7 @@
     '7b9': '도미넌트 7(♭9) (5음 생략)',
     '7#9': '도미넌트 7(♯9) (5음 생략)',
     '7b13': '도미넌트 7(♭13) (5음 생략)',
+    '7#11': '도미넌트 7(♯11) (5음 생략)',
     '7alt': '얼터드 도미넌트 (5음 생략)',
     '69': '식스 나인 (6/9)',
     m69: '마이너 식스 나인 (m6/9)',
@@ -61,6 +62,7 @@
     '7b9': '7',
     '7#9': '7',
     '7b13': '7',
+    '7#11': '7',
     '7alt': '7',
     '69': 'maj',
     m69: 'min'
@@ -76,6 +78,7 @@
       if (s === 'Δ7' || s === 'maj7') return 'maj7';
       if (s === 'm7') return 'm7';
       if (s === '7') return '7';
+      if (s === '7(#11)' || s === '7(♯11)' || s === '7#11') return '7#11';
       if (s === 'm7(b5)' || s === 'm7♭5') return 'm7b5';
       if (s === 'dim' || s === '°7') return 'dim7';
       if (s === 'mΔ7' || s === 'm(maj7)') return 'mMaj7';
@@ -360,6 +363,18 @@
         { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 3, 2: 1, 1: 2 } }
       ]
     },
+    '7#11': {
+      6: [
+        { label: 'Omit 5 (6-4-3-2)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: -1, 1: null } }
+      ],
+      5: [
+        { label: 'Omit 5 (5-4-3-1)', offsets: { 6: null, 5: 0, 4: -1, 3: 0, 2: null, 1: -1 } },
+        { label: 'Omit 5 (5-4-3-2)', offsets: { 6: null, 5: 0, 4: 1, 3: 0, 2: 2, 1: null } }
+      ],
+      4: [
+        { label: 'Omit 5 (4-3-2-1)', offsets: { 6: null, 5: null, 4: 0, 3: 1, 2: 1, 1: 2 } }
+      ]
+    },
     '7alt': {
       6: [
         { label: 'Omit 5 (♭9·♭13)', offsets: { 6: 0, 5: null, 4: 0, 3: 1, 2: 1, 1: 1 } },
@@ -487,7 +502,7 @@
     if (mod === 4) return '3';
     if (mod === 5) return '11';
     if (mod === 6) {
-      if (qualityKey === 'maj7#11' || qualityKey === 'maj9#11') return '♯11';
+      if (qualityKey === 'maj7#11' || qualityKey === 'maj9#11' || qualityKey === '7#11') return '♯11';
       return '♭5';
     }
     if (mod === 7) return '5';

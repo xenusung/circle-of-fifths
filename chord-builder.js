@@ -215,6 +215,61 @@
       availableTensions: ['b9', '9', '#9', 'b13', '13'],
       hasSeventh: true,
       guitarQuality: null
+    },
+    {
+      id: 'add9',
+      label: 'add9',
+      symbol: 'add9',
+      nameKo: '애드 나인',
+      intervals: [
+        { semi: 0, degree: 'R' },
+        { semi: 4, degree: '3' },
+        { semi: 7, degree: '5' },
+        { semi: 14, degree: '9' }
+      ],
+      availableTensions: ['#11', '13'],
+      hasSeventh: false,
+      guitarQuality: null
+    }
+  ];
+
+  const QUALITY_CATEGORIES = [
+    {
+      id: 'basic',
+      label: '기본 · 6화음',
+      items: [
+        { id: 'maj', label: 'Maj' },
+        { id: 'min', label: 'm' },
+        { id: 'dim', label: 'dim' },
+        { id: 'aug', label: 'aug' },
+        { id: 'sus2', label: 'sus2' },
+        { id: 'sus4', label: 'sus4' },
+        { id: '6', label: '6' },
+        { id: 'm6', label: 'm6' }
+      ]
+    },
+    {
+      id: 'seventh',
+      label: '7화음',
+      items: [
+        { id: 'maj7', label: 'Δ7' },
+        { id: 'm7', label: 'm7' },
+        { id: '7', label: '7' },
+        { id: 'm7b5', label: 'm7(♭5)' },
+        { id: 'dim7', label: 'dim7' },
+        { id: 'mMaj7', label: 'mΔ7' },
+        { id: '7sus4', label: '7sus4' }
+      ]
+    },
+    {
+      id: 'altered',
+      label: '변형 · 확장',
+      items: [
+        { id: 'maj7#5', label: 'Δ7(♯5)' },
+        { id: '7b5', label: '7(♭5)' },
+        { id: '7#5', label: '7(♯5)' },
+        { id: 'add9', label: 'add9' }
+      ]
     }
   ];
 
@@ -263,52 +318,320 @@
   }
 
   function rootIndexByLabel(label) {
-    const idx = ROOT_OPTIONS.findIndex((r) => r.label === label);
-    return idx >= 0 ? idx : 0;
+    const clean = String(label || '').trim();
+    let idx = ROOT_OPTIONS.findIndex((r) => r.label === clean);
+    if (idx >= 0) return idx;
+    const sharpIdx = PC_SHARP.indexOf(clean.replace('#', '♯'));
+    if (sharpIdx >= 0) return sharpIdx;
+    const flatIdx = PC_FLAT.indexOf(clean.replace('b', '♭'));
+    return flatIdx >= 0 ? flatIdx : 0;
   }
 
-  const PROGRESSION_PRESETS = {
-    'ii-v-i': {
-      name: 'II–V–I (C)',
+  function chordItem(rootLabel, qualityId, roman, tensions, preferSharp) {
+    const t = tensions || {};
+    return {
+      rootIdx: rootIndexByLabel(rootLabel),
+      qualityIdx: qualityIndexById(qualityId),
+      tensions: {
+        ninth: t.ninth || null,
+        eleventh: t.eleventh || null,
+        thirteenth: t.thirteenth || null
+      },
+      bassIdx: 0,
+      roman: roman || null,
+      preferSharp: !!preferSharp,
+      preferAccidental: preferSharp ? 'sharp' : null
+    };
+  }
+
+  const PROGRESSION_PRESET_LIST = [
+    {
+      id: '01-basic-turnaround',
+      name: '01. 기본 턴어라운드',
+      formula: 'I△7 → VIm7 → IIm7 → V7',
+      description: 'I - V7을 분할해 6도를 거쳐 II-V로 연결하는 가장 정석적인 순환 진행 (Blue Moon, Fly Me to the Moon)',
       basePc: 0,
       items: [
-        { rootIdx: rootIndexByLabel('D'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('G'), qualityIdx: qualityIndexById('7'), tensions: { ninth: 'b9', eleventh: null, thirteenth: '13' }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('C'), qualityIdx: qualityIndexById('maj7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('A'), qualityIdx: qualityIndexById('7'), tensions: { ninth: 'b9', eleventh: null, thirteenth: 'b13' }, bassIdx: 0 }
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('A', 'm7', 'VIm7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7')
       ]
     },
-    'minor-ii-v-i': {
-      name: 'Minor II–V–i (Am)',
-      basePc: 9,
-      items: [
-        { rootIdx: rootIndexByLabel('B'), qualityIdx: qualityIndexById('m7b5'), tensions: { ninth: null, eleventh: '11', thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('E'), qualityIdx: qualityIndexById('7'), tensions: { ninth: 'b9', eleventh: null, thirteenth: 'b13' }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('A'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('A'), qualityIdx: qualityIndexById('m6'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 }
-      ]
-    },
-    'dorian-modal': {
-      name: 'Modal (Dorian / Lydian)',
+    {
+      id: '02-asc-dim-turnaround',
+      name: '02. 상행 디미니쉬 턴어라운드',
+      formula: 'I△7 → #Idim7 → IIm7 → V7',
+      description: 'VIm7 대신 #Idim7을 써서 베이스가 반음 상행(C → C# → D)하며 IIm7으로 연결되는 진행',
       basePc: 0,
       items: [
-        { rootIdx: rootIndexByLabel('C'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: '9', eleventh: null, thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('F'), qualityIdx: qualityIndexById('7'), tensions: { ninth: null, eleventh: null, thirteenth: '13' }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('E♭'), qualityIdx: qualityIndexById('maj7'), tensions: { ninth: '9', eleventh: '#11', thirteenth: null }, bassIdx: 0 },
-        { rootIdx: rootIndexByLabel('D'), qualityIdx: qualityIndexById('m7'), tensions: { ninth: null, eleventh: '11', thirteenth: null }, bassIdx: 0 }
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('C♯', 'dim7', '#Idim7', null, true),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7')
+      ]
+    },
+    {
+      id: '03-desc-dim-turnaround',
+      name: '03. 하행 디미니쉬 턴어라운드',
+      formula: 'I△7 → bIIIdim7 → IIm7 → V7',
+      description: 'VIm7 대신 bIIIdim7을 써서 베이스가 반음 하행(E♭ → D)하며 세련되게 IIm7으로 연결되는 진행',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('E♭', 'dim7', 'bIIIdim7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7')
+      ]
+    },
+    {
+      id: '04-subdominant-minor',
+      name: '04. 서브도미넌트 마이너 진행',
+      formula: 'I△7 → I7 → IV△7 → IVm7',
+      description: '세컨더리 도미넌트(I7)로 4도(IV)에 진입한 뒤 모달 인터체인지(IVm7)로 애절한 여운을 남기는 진행',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('C', '7', 'I7'),
+        chordItem('F', 'maj7', 'IV△7'),
+        chordItem('F', 'm7', 'IVm7')
+      ]
+    },
+    {
+      id: '05-major-ii-v-i',
+      name: '05. 메이저 II–V–I',
+      formula: 'IIm7 → V7 → I△7',
+      description: '재즈 화성학의 가장 기본이 되는 표준 3코드 종지 진행',
+      basePc: 0,
+      items: [
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7'),
+        chordItem('C', 'maj7', 'I△7')
+      ]
+    },
+    {
+      id: '06-minor-ii-v-i',
+      name: '06. 마이너 II–V–i',
+      formula: 'IIm7(b5) → V7 → Im(△7)',
+      description: '하모닉·멜로딕 마이너 사운드가 결합된 단조 핵심 종지 진행',
+      basePc: 0,
+      items: [
+        chordItem('D', 'm7b5', 'IIm7(b5)'),
+        chordItem('G', '7', 'V7'),
+        chordItem('C', 'mMaj7', 'Im(△7)')
+      ]
+    },
+    {
+      id: '07-tritone-turnaround',
+      name: '07. 트라이톤 대리 턴어라운드',
+      formula: 'I△7 → VI7 → IIm7 → bII7',
+      description: 'V7을 증4도 대리(bII7)로 바꿔 베이스가 반음씩 하행하는 세련된 순환 진행',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('A', '7', 'VI7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('D♭', '7', 'bII7')
+      ]
+    },
+    {
+      id: '08-backdoor',
+      name: '08. 백도어 진행 (Backdoor)',
+      formula: 'IV△7 → IVm7 → bVII7 → I△7',
+      description: '정문(V7) 대신 서브도미넌트 마이너 계통의 bVII7으로 뒷문 해결하는 현대적 진행 (There Will Never Be Another You)',
+      basePc: 0,
+      items: [
+        chordItem('F', 'maj7', 'IV△7'),
+        chordItem('F', 'm7', 'IVm7'),
+        chordItem('B♭', '7', 'bVII7'),
+        chordItem('C', 'maj7', 'I△7')
+      ]
+    },
+    {
+      id: '09-take-the-a-train',
+      name: '09. 테이크 더 에이 트레인 진행',
+      formula: 'I△7 → II7 → IIm7 → V7',
+      description: '2도 도미넌트(II7, 리디안 도미넌트)를 경유해 경쾌하게 뻗어 나가는 스윙 진행 (Take the "A" Train, Girl from Ipanema)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('D', '7', 'II7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7')
+      ]
+    },
+    {
+      id: '10-rhythm-changes-a',
+      name: '10. 리듬 체인지 A파트',
+      formula: 'I△7 → VI7 → IIm7 → V7 → IIIm7 → VI7 → IIm7 → V7',
+      description: '비밥 재즈의 교과서. I 대신 III으로 토닉 대리해 순환하는 8마디 구조 (I Got Rhythm, Oleo)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('A', '7', 'VI7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7'),
+        chordItem('E', 'm7', 'IIIm7'),
+        chordItem('A', '7', 'VI7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7')
+      ]
+    },
+    {
+      id: '11-dim-ascending-passing',
+      name: '11. 디미니쉬 상행 패싱 진행',
+      formula: 'I△7 → #Idim7 → IIm7 → #IIdim7 → IIIm7',
+      description: '베이스가 1 → #1 → 2 → #2 → 3으로 연속 반음 상행하며 3도까지 뻗어가는 경과 진행',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('C♯', 'dim7', '#Idim7', null, true),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('D♯', 'dim7', '#IIdim7', null, true),
+        chordItem('E', 'm7', 'IIIm7')
+      ]
+    },
+    {
+      id: '12-autumn-leaves',
+      name: '12. 어텀 리브즈 진행 (4도 순환)',
+      formula: 'IIm7 → V7 → I△7 → IV△7 → VIIm7(b5) → III7 → VIm7',
+      description: '메이저 II-V-I과 나란한단조의 마이너 II-V-i이 하나로 이어지는 스탠다드 표준 구조 (Autumn Leaves)',
+      basePc: 0,
+      items: [
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7'),
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('F', 'maj7', 'IV△7'),
+        chordItem('B', 'm7b5', 'VIIm7(b5)'),
+        chordItem('E', '7', 'III7'),
+        chordItem('A', 'm7', 'VIm7')
+      ]
+    },
+    {
+      id: '13-coltrane-changes',
+      name: '13. 콜트레인 체인지 (3도 순환)',
+      formula: 'I△7 → bIII7 → bVI△7 → VII7 → III△7',
+      description: '장3도 간격의 키 센터(C - A♭ - E)를 도미넌트로 돌파하는 모던 재즈 핵심 진행 (Giant Steps 1~4마디)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('E♭', '7', 'bIII7'),
+        chordItem('A♭', 'maj7', 'bVI△7'),
+        chordItem('B', '7', 'VII7'),
+        chordItem('E', 'maj7', 'III△7')
+      ]
+    },
+    {
+      id: '14-jazz-blues-12',
+      name: '14. 재즈 블루스 (12마디 정석)',
+      formula: 'I7 → IV7 → I7 → Vm7 → I7 → IV7 → #IVdim7 → I7 → VI7 → IIm7 → V7 → VI7',
+      description: '3코드 블루스를 II-V와 디미니쉬 경과음, 턴어라운드로 확장한 12마디 표준 폼 (Billie\'s Bounce)',
+      basePc: 0,
+      items: [
+        chordItem('C', '7', 'I7'),
+        chordItem('F', '7', 'IV7'),
+        chordItem('C', '7', 'I7'),
+        chordItem('G', 'm7', 'Vm7'),
+        chordItem('C', '7', 'I7'),
+        chordItem('F', '7', 'IV7'),
+        chordItem('F♯', 'dim7', '#IVdim7', null, true),
+        chordItem('C', '7', 'I7'),
+        chordItem('A', '7', 'VI7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7'),
+        chordItem('A', '7', 'VI7')
+      ]
+    },
+    {
+      id: '15-bird-blues',
+      name: '15. 버드 블루스 (Bird Blues)',
+      formula: 'I△7 → VIIm7(b5) → III7 → VIm7(b5) → II7 → Vm7 → I7 → IV△7',
+      description: '찰리 파커가 정립한 고난도 블루스. 4도로 향하기 위해 반음계적 마이너 II-V를 연속으로 밟는 8마디 진행 (Blues for Alice)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('B', 'm7b5', 'VIIm7(b5)'),
+        chordItem('E', '7', 'III7'),
+        chordItem('A', 'm7b5', 'VIm7(b5)'),
+        chordItem('D', '7', 'II7'),
+        chordItem('G', 'm7', 'Vm7'),
+        chordItem('C', '7', 'I7'),
+        chordItem('F', 'maj7', 'IV△7')
+      ]
+    },
+    {
+      id: '16-minor-cliche',
+      name: '16. 마이너 클리셰 (Line Cliché)',
+      formula: 'Im → Im(△7) → Im7 → Im6',
+      description: '근음은 고정한 채 내성(5음→7음→♭7음→6음)만 반음씩 하행하며 애절함을 극대화하는 진행 (My Funny Valentine)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'min', 'Im'),
+        chordItem('C', 'mMaj7', 'Im(△7)'),
+        chordItem('C', 'm7', 'Im7'),
+        chordItem('C', 'm6', 'Im6')
+      ]
+    },
+    {
+      id: '17-tadd-dameron',
+      name: '17. 테드 다메론 턴어라운드',
+      formula: 'I△7 → bIII△7 → bVI△7 → bII△7',
+      description: '모든 코드를 메이저 세븐스(△7)로 치환하고 단3도·완전4도 간격으로 도약하는 모던 턴어라운드 (Lady Bird 엔딩)',
+      basePc: 0,
+      items: [
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('E♭', 'maj7', 'bIII△7'),
+        chordItem('A♭', 'maj7', 'bVI△7'),
+        chordItem('D♭', 'maj7', 'bII△7')
+      ]
+    },
+    {
+      id: '18-all-the-things',
+      name: '18. 올 더 씽즈 유 아 (4도 순환 전조)',
+      formula: 'VIm7 → IIm7 → V7 → I△7 → IV△7 → VII7 → III△7',
+      description: '4도 상행 순환을 타다가 도미넌트를 통해 먼 조성(III△7)으로 매끄럽게 전조하는 구조 (All the Things You Are)',
+      basePc: 0,
+      items: [
+        chordItem('A', 'm7', 'VIm7'),
+        chordItem('D', 'm7', 'IIm7'),
+        chordItem('G', '7', 'V7'),
+        chordItem('C', 'maj7', 'I△7'),
+        chordItem('F', 'maj7', 'IV△7'),
+        chordItem('B', '7', 'VII7'),
+        chordItem('E', 'maj7', 'III△7')
+      ]
+    },
+    {
+      id: '19-modal-vamp',
+      name: '19. 모달 뱀프 (Modal Vamp)',
+      formula: 'Im7 → bIIm7 → Im7 → bIIm7',
+      description: '기능 화성(도미넌트 해결)을 배제하고 같은 코드 폼을 반음 평행 이동하며 모드 색채에 집중하는 진행 (So What)',
+      basePc: 0,
+      items: [
+        chordItem('D', 'm7', 'Im7'),
+        chordItem('E♭', 'm7', 'bIIm7'),
+        chordItem('D', 'm7', 'Im7'),
+        chordItem('E♭', 'm7', 'bIIm7')
       ]
     }
-  };
+  ];
+
+  const PROGRESSION_PRESETS = PROGRESSION_PRESET_LIST.reduce((acc, preset) => {
+    acc[preset.id] = preset;
+    return acc;
+  }, {});
 
   /**
    * Format Real-Book-style chord symbol from root, quality, tensions, and optional slash bass.
    */
-  function formatChordSymbol(rootObj, qualityObj, tensions, bassObj) {
+  function formatChordSymbol(rootObj, qualityObj, tensions, bassObj, preferAccidental) {
     const t9 = tensions ? tensions.ninth : null;
     const t11 = tensions ? tensions.eleventh : null;
     const t13 = tensions ? tensions.thirteenth : null;
 
-    let base = rootObj.label;
+    let base = (preferAccidental === 'sharp' || preferAccidental === true)
+      ? PC_SHARP[rootObj.pc]
+      : (preferAccidental === 'flat' ? PC_FLAT[rootObj.pc] : rootObj.label);
     const parens = [];
     const qId = qualityObj.id;
 
@@ -394,12 +717,12 @@
         if (t13) parens.push(t13 === 'b13' ? '♭13' : '13');
       }
     } else if (!qualityObj.hasSeventh) {
-      // Triads / sus / power chords
+      // Triads / sus / power / add9 chords
       base += qualityObj.symbol;
       if (t9 === '9' && !t11 && !t13 && (qId === 'maj' || qId === 'min')) {
         base += qId === 'maj' ? 'add9' : '(add9)';
       } else {
-        if (t9) parens.push(t9 === '#9' ? '♯9' : (t9 === 'b9' ? '♭9' : '9'));
+        if (t9 && !(qId === 'add9' && t9 === '9')) parens.push(t9 === '#9' ? '♯9' : (t9 === 'b9' ? '♭9' : '9'));
         if (t11) parens.push(t11 === '#11' ? '♯11' : '11');
         if (t13) parens.push(t13 === 'b13' ? '♭13' : '13');
       }
@@ -453,6 +776,7 @@
     if (qId === '7') {
       if ((t9 === 'b9' || t9 === '#9') && t13 === 'b13') return '7alt';
       if (t13 === '13' && t9 === 'b9') return '13b9';
+      if (t11 === '#11') return '7#11';
       if (t13 === '13') return '13';
       if (t13 === 'b13') return '7b13';
       if (t9 === 'b9') return '7b9';
@@ -472,6 +796,48 @@
     return rootPreferFlat ? PC_FLAT[mod] : PC_SHARP[mod];
   }
 
+  const BASS_DEGREE_FALLBACK = {
+    0: '1',
+    1: '♭2',
+    2: '2',
+    3: '♭3',
+    4: '3',
+    5: '4',
+    6: '♯4',
+    7: '5',
+    8: '♭6',
+    9: '6',
+    10: '♭7',
+    11: '7'
+  };
+
+  function mapFormulaDegree(deg) {
+    if (deg === 'R') return '1';
+    if (deg === '°7') return '♭♭7';
+    return deg;
+  }
+
+  function formatChordFormula(qualityObj, activeTensions, rootObj, bassObj, hasSlashBass) {
+    const parts = qualityObj.intervals.map((iv) => mapFormulaDegree(iv.degree));
+    activeTensions.forEach((tOpt) => {
+      parts.push(tOpt.label);
+    });
+    let text = parts.join(' - ');
+
+    if (hasSlashBass && bassObj && bassObj.pc !== null) {
+      const bassSemi = ((bassObj.pc - rootObj.pc) % 12 + 12) % 12;
+      const coreMatch = qualityObj.intervals.find((iv) => (iv.semi % 12) === bassSemi);
+      const tenMatch = activeTensions.find((t) => (t.semi % 12) === bassSemi);
+      const bassDeg = coreMatch
+        ? mapFormulaDegree(coreMatch.degree)
+        : (tenMatch ? tenMatch.label : (BASS_DEGREE_FALLBACK[bassSemi] || ''));
+      if (bassDeg) {
+        text += ` / ${bassDeg}`;
+      }
+    }
+    return text;
+  }
+
   /**
    * Build chord symbol, smart jazz guitar spread voicing (MIDI 40..84),
    * and ordered tone badges for display & audio playback.
@@ -489,7 +855,9 @@
     const t9Opt = findTensionOption('ninth', tensions.ninth);
     const t11Opt = findTensionOption('eleventh', tensions.eleventh);
     const t13Opt = findTensionOption('thirteenth', tensions.thirteenth);
-    const activeTensions = [t9Opt, t11Opt, t13Opt].filter(Boolean);
+    const activeTensions = [t9Opt, t11Opt, t13Opt].filter(
+      (tOpt) => tOpt && !(qualityObj.id === 'add9' && tOpt.id === '9')
+    );
 
     const hasSlashBass = bassObj.pc !== null && bassObj.pc !== rootObj.pc;
     const bassPc = hasSlashBass ? bassObj.pc : rootObj.pc;
@@ -563,11 +931,19 @@
         isBass: true
       });
     }
+    const prefAcc = spec.preferAccidental || (spec.preferSharp ? 'sharp' : null);
+    const preferFlatSpelling = prefAcc === 'sharp'
+      ? false
+      : (prefAcc === 'flat' ? true : rootObj.preferFlat);
+    const rootDisplayName = prefAcc === 'sharp'
+      ? PC_SHARP[rootObj.pc]
+      : (prefAcc === 'flat' ? PC_FLAT[rootObj.pc] : rootObj.label);
+
     qualityObj.intervals.forEach((iv) => {
       if (shouldOmitFifth && iv.semi === 7) return;
       const pc = (rootObj.pc + iv.semi) % 12;
       tones.push({
-        noteName: spellNote(pc, iv.degree, rootObj.preferFlat),
+        noteName: spellNote(pc, iv.degree, preferFlatSpelling),
         degree: iv.degree,
         isTension: false,
         isBass: false
@@ -576,21 +952,23 @@
     activeTensions.forEach((tOpt) => {
       const pc = (rootObj.pc + tOpt.semi) % 12;
       tones.push({
-        noteName: spellNote(pc, tOpt.label, rootObj.preferFlat),
+        noteName: spellNote(pc, tOpt.label, preferFlatSpelling),
         degree: tOpt.label,
         isTension: true,
         isBass: false
       });
     });
 
-    const symbol = formatChordSymbol(rootObj, qualityObj, tensions, bassObj);
+    const symbol = formatChordSymbol(rootObj, qualityObj, tensions, bassObj, prefAcc);
+    const formula = formatChordFormula(qualityObj, activeTensions, rootObj, bassObj, hasSlashBass);
     const resolvedGuitarQuality = hasSlashBass
       ? null
       : resolveGuitarVoicingQuality(qualityObj, t9Opt, t11Opt, t13Opt);
 
     return {
       symbol,
-      rootNote: rootObj.label,
+      formula,
+      rootNote: rootDisplayName,
       qualityId: qualityObj.id,
       qualityNameKo: qualityObj.nameKo,
       availableTensions: qualityObj.availableTensions,
@@ -602,11 +980,14 @@
         rootIdx,
         qualityIdx,
         tensions: {
-          ninth: t9Opt ? t9Opt.id : null,
+          ninth: t9Opt && !(qualityObj.id === 'add9' && t9Opt.id === '9') ? t9Opt.id : null,
           eleventh: t11Opt ? t11Opt.id : null,
           thirteenth: t13Opt ? t13Opt.id : null
         },
-        bassIdx
+        bassIdx,
+        roman: spec.roman || null,
+        preferSharp: prefAcc === 'sharp',
+        preferAccidental: prefAcc
       }
     };
   }
@@ -614,8 +995,10 @@
   global.ChordBuilder = {
     ROOT_OPTIONS,
     QUALITY_OPTIONS,
+    QUALITY_CATEGORIES,
     TENSION_GROUPS,
     BASS_OPTIONS,
+    PROGRESSION_PRESET_LIST,
     PROGRESSION_PRESETS,
     buildChord
   };

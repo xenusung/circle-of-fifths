@@ -331,8 +331,8 @@
   const MODAL_DIATONIC_ROWS = [
     {
       id: 'ionian',
-      title: '메이저',
-      sub: '(Ionian)',
+      title: 'Ionian',
+      sub: '',
       chords: [
         { roman: 'IΔ7', degIdx: 0, alt: 0, suffix: 'Δ7' },
         { roman: 'IIm7', degIdx: 1, alt: 0, suffix: 'm7' },
@@ -345,8 +345,8 @@
     },
     {
       id: 'aeolian',
-      title: '내추럴 마이너',
-      sub: '(Aeolian)',
+      title: 'Aeolian',
+      sub: '',
       chords: [
         { roman: 'Im7', degIdx: 0, alt: 0, suffix: 'm7' },
         { roman: 'IIm7(b5)', degIdx: 1, alt: 0, suffix: 'm7(b5)' },
@@ -359,7 +359,7 @@
     },
     {
       id: 'harmonic-minor',
-      title: '하모닉 마이너',
+      title: 'Harmonic Minor',
       sub: '',
       chords: [
         { roman: 'ImΔ7', degIdx: 0, alt: 0, suffix: 'mΔ7' },
@@ -373,7 +373,7 @@
     },
     {
       id: 'melodic-minor',
-      title: '멜로딕 마이너',
+      title: 'Melodic Minor',
       sub: '',
       chords: [
         { roman: 'ImΔ7', degIdx: 0, alt: 0, suffix: 'mΔ7' },
@@ -429,7 +429,7 @@
     },
     {
       id: 'mixolydian',
-      title: 'Mixo lydian',
+      title: 'Mixolydian',
       sub: '',
       chords: [
         { roman: 'I7', degIdx: 0, alt: 0, suffix: '7' },
@@ -456,6 +456,163 @@
       ]
     }
   ];
+
+  const MAJOR_MODE_INTERVALS = [
+    { name: 'Ionian mode', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '7', altered: false }] },
+    { name: 'Dorian mode', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '♭7', altered: true }] },
+    { name: 'Phrygian mode', degrees: [{ text: '1', altered: false }, { text: '♭2', altered: true }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] },
+    { name: 'Lydian mode', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '♯4', altered: true }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '7', altered: false }] },
+    { name: 'Mixolydian mode', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '♭7', altered: true }] },
+    { name: 'Aeolian mode', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] },
+    { name: 'Locrian mode', degrees: [{ text: '1', altered: false }, { text: '♭2', altered: true }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '♭5', altered: true }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] }
+  ];
+
+  const MELODIC_MINOR_MODE_INTERVALS = [
+    { name: '멜로딕 마이너', sub: '(Jazz Minor)', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '7', altered: false }] },
+    { name: '도리안 b2(b9)', sub: '(Dorian ♭2)', degrees: [{ text: '1', altered: false }, { text: '♭2', altered: true }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '♭7', altered: true }] },
+    { name: '리디안 어그멘티드', sub: '(Lydian Aug)', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '♯4', altered: true }, { text: '♯5', altered: true }, { text: '6', altered: false }, { text: '7', altered: false }] },
+    { name: '리디안 도미넌트', sub: '(Lydian Dom)', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '♯4', altered: true }, { text: '5', altered: false }, { text: '6', altered: false }, { text: '♭7', altered: true }] },
+    { name: '믹솔리디안 b6', sub: '(Mixolydian ♭6)', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '3', altered: false }, { text: '4', altered: false }, { text: '5', altered: false }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] },
+    { name: '로크리안 #2', sub: '(Locrian ♯2)', degrees: [{ text: '1', altered: false }, { text: '2', altered: false }, { text: '♭3', altered: true }, { text: '4', altered: false }, { text: '♭5', altered: true }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] },
+    { name: '얼터드', sub: '(Altered)', degrees: [{ text: '1', altered: false }, { text: '♭2', altered: true }, { text: '♭3', altered: true }, { text: '♭4', altered: true }, { text: '♭5', altered: true }, { text: '♭6', altered: true }, { text: '♭7', altered: true }] }
+  ];
+
+  const MELODIC_MINOR_MODAL_ROWS = [
+    {
+      id: 'mm-jazz-minor',
+      title: 'Melodic Minor',
+      sub: '',
+      chords: [
+        { roman: 'ImΔ7', degIdx: 0, alt: 0, suffix: 'mΔ7' },
+        { roman: 'IIm7', degIdx: 1, alt: 0, suffix: 'm7' },
+        { roman: 'bIIIΔ7(#5)', degIdx: 2, alt: -1, suffix: 'Δ7(#5)' },
+        { roman: 'IV7', degIdx: 3, alt: 0, suffix: '7' },
+        { roman: 'V7', degIdx: 4, alt: 0, suffix: '7' },
+        { roman: 'VIm7(b5)', degIdx: 5, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'VIIm7(b5)', degIdx: 6, alt: 0, suffix: 'm7(b5)' }
+      ]
+    },
+    {
+      id: 'mm-dorian-b2',
+      title: 'Dorian b2(b9)',
+      sub: '',
+      chords: [
+        { roman: 'Im7', degIdx: 0, alt: 0, suffix: 'm7' },
+        { roman: 'bIIΔ7(#5)', degIdx: 1, alt: -1, suffix: 'Δ7(#5)' },
+        { roman: 'bIII7', degIdx: 2, alt: -1, suffix: '7' },
+        { roman: 'IV7', degIdx: 3, alt: 0, suffix: '7' },
+        { roman: 'Vm7(b5)', degIdx: 4, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'VIm7(b5)', degIdx: 5, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'bVIImΔ7', degIdx: 6, alt: -1, suffix: 'mΔ7' }
+      ]
+    },
+    {
+      id: 'mm-lydian-aug',
+      title: 'Lydian Augmented',
+      sub: '',
+      chords: [
+        { roman: 'IΔ7(#5)', degIdx: 0, alt: 0, suffix: 'Δ7(#5)' },
+        { roman: 'II7', degIdx: 1, alt: 0, suffix: '7' },
+        { roman: 'III7', degIdx: 2, alt: 0, suffix: '7' },
+        { roman: '#IVm7(b5)', degIdx: 3, alt: 1, suffix: 'm7(b5)' },
+        { roman: '#Vm7(b5)', degIdx: 4, alt: 1, suffix: 'm7(b5)' },
+        { roman: 'VImΔ7', degIdx: 5, alt: 0, suffix: 'mΔ7' },
+        { roman: 'VIIm7', degIdx: 6, alt: 0, suffix: 'm7' }
+      ]
+    },
+    {
+      id: 'mm-lydian-dom',
+      title: 'Lydian Dominant',
+      sub: '',
+      chords: [
+        { roman: 'I7', degIdx: 0, alt: 0, suffix: '7' },
+        { roman: 'II7', degIdx: 1, alt: 0, suffix: '7' },
+        { roman: 'IIIm7(b5)', degIdx: 2, alt: 0, suffix: 'm7(b5)' },
+        { roman: '#IVm7(b5)', degIdx: 3, alt: 1, suffix: 'm7(b5)' },
+        { roman: 'VmΔ7', degIdx: 4, alt: 0, suffix: 'mΔ7' },
+        { roman: 'VIm7', degIdx: 5, alt: 0, suffix: 'm7' },
+        { roman: 'bVIIΔ7(#5)', degIdx: 6, alt: -1, suffix: 'Δ7(#5)' }
+      ]
+    },
+    {
+      id: 'mm-mixolydian-b6',
+      title: 'Mixolydian b6',
+      sub: '',
+      chords: [
+        { roman: 'I7', degIdx: 0, alt: 0, suffix: '7' },
+        { roman: 'IIm7(b5)', degIdx: 1, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'IIIm7(b5)', degIdx: 2, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'IVmΔ7', degIdx: 3, alt: 0, suffix: 'mΔ7' },
+        { roman: 'Vm7', degIdx: 4, alt: 0, suffix: 'm7' },
+        { roman: 'bVIΔ7(#5)', degIdx: 5, alt: -1, suffix: 'Δ7(#5)' },
+        { roman: 'bVII7', degIdx: 6, alt: -1, suffix: '7' }
+      ]
+    },
+    {
+      id: 'mm-locrian-sharp2',
+      title: 'Locrian #2',
+      sub: '',
+      chords: [
+        { roman: 'Im7(b5)', degIdx: 0, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'IIm7(b5)', degIdx: 1, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'bIIImΔ7', degIdx: 2, alt: -1, suffix: 'mΔ7' },
+        { roman: 'IVm7', degIdx: 3, alt: 0, suffix: 'm7' },
+        { roman: 'bVΔ7(#5)', degIdx: 4, alt: -1, suffix: 'Δ7(#5)' },
+        { roman: 'bVI7', degIdx: 5, alt: -1, suffix: '7' },
+        { roman: 'bVII7', degIdx: 6, alt: -1, suffix: '7' }
+      ]
+    },
+    {
+      id: 'mm-altered',
+      title: 'Altered',
+      sub: '',
+      chords: [
+        { roman: 'Im7(b5)', degIdx: 0, alt: 0, suffix: 'm7(b5)' },
+        { roman: 'bIImΔ7', degIdx: 1, alt: -1, suffix: 'mΔ7' },
+        { roman: 'bIIIm7', degIdx: 2, alt: -1, suffix: 'm7' },
+        { roman: 'bIVΔ7(#5)', degIdx: 3, alt: -1, suffix: 'Δ7(#5)' },
+        { roman: 'bV7', degIdx: 4, alt: -1, suffix: '7' },
+        { roman: 'bVI7', degIdx: 5, alt: -1, suffix: '7' },
+        { roman: 'bVIIm7(b5)', degIdx: 6, alt: -1, suffix: 'm7(b5)' }
+      ]
+    }
+  ];
+
+  // Clean enharmonic simplification for theoretical double-flats / double-sharps / white-key accidentals
+  const WHITE_KEY_SIMPLIFY = {
+    'E♯': 'F',
+    'B♯': 'C',
+    'F♭': 'E',
+    'C♭': 'B'
+  };
+
+  function simplifyEnharmonicNote(note) {
+    if (WHITE_KEY_SIMPLIFY[note]) return WHITE_KEY_SIMPLIFY[note];
+    return note;
+  }
+
+  function getParallelMajorScaleForNote(tonicNote) {
+    for (let i = 0; i < CIRCLE_POSITIONS.length; i += 1) {
+      const variants = CIRCLE_POSITIONS[i].variants;
+      for (let j = 0; j < variants.length; j += 1) {
+        if (variants[j].majorLabel === tonicNote) {
+          return variants[j].majorScale;
+        }
+      }
+    }
+    const extraSharpMajorScales = {
+      'G♯': ['G♯', 'A♯', 'C', 'C♯', 'D♯', 'F', 'G'],
+      'D♯': ['D♯', 'F', 'G', 'G♯', 'A♯', 'C', 'D'],
+      'A♯': ['A♯', 'C', 'D', 'D♯', 'F', 'G', 'A']
+    };
+    if (extraSharpMajorScales[tonicNote]) {
+      return extraSharpMajorScales[tonicNote];
+    }
+    const tonicPc = noteToPitchClass(tonicNote);
+    const preferFlat = tonicNote.includes('♭');
+    const majorSemis = [0, 2, 4, 5, 7, 9, 11];
+    return majorSemis.map((s) => pcToChordRoot(tonicPc + s, preferFlat));
+  }
 
   // Clean enharmonic simplification for theoretical double-flats / double-sharps
   const DOUBLE_FLAT_TO_CLEAN = {
@@ -492,6 +649,46 @@
     return MODAL_DIATONIC_ROWS.map((row) => {
       const cells = row.chords.map((spec, colIdx) => {
         const root = alterScaleDegreeNote(majorScale[spec.degIdx], spec.alt);
+        const symbol = root + spec.suffix;
+        const rootPc = noteToPitchClass(root);
+        let rootMidi = 60 + rootPc;
+        if (rootMidi > 67) rootMidi -= 12;
+        const intervals = MODAL_CHORD_INTERVALS[spec.suffix] || [0, 4, 7, 11];
+        const midis = intervals.map((semi) => rootMidi + semi);
+
+        return {
+          colIdx,
+          roman: spec.roman,
+          root,
+          suffix: spec.suffix,
+          symbol,
+          midis
+        };
+      });
+
+      const scaleNotes = cells.map((c) => c.root);
+
+      return {
+        id: row.id,
+        title: row.title,
+        sub: row.sub,
+        scaleNotes,
+        cells
+      };
+    });
+  }
+
+  /**
+   * Compute the 7×7 Melodic Minor Modes table for a given Minor key variant.
+   */
+  function getMelodicMinorModalTable(minorVariant) {
+    const minorRoot = minorVariant.minorLabel.replace(/m$/, '');
+    const parallelMajor = getParallelMajorScaleForNote(minorRoot);
+
+    return MELODIC_MINOR_MODAL_ROWS.map((row) => {
+      const cells = row.chords.map((spec, colIdx) => {
+        const rawRoot = alterScaleDegreeNote(parallelMajor[spec.degIdx], spec.alt);
+        const root = simplifyEnharmonicNote(rawRoot);
         const symbol = root + spec.suffix;
         const rootPc = noteToPitchClass(root);
         let rootMidi = 60 + rootPc;
@@ -672,18 +869,18 @@
 
     const targets = isMajor
       ? [
-          { id: 'I', roman: 'subV7/I', subDegreeRoman: '♭II7', targetIdx: 0, targetLabel: `${scale[0]} (I)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
-          { id: 'ii', roman: 'V7/ii', subDegreeRoman: '♭III7', targetIdx: 1, targetLabel: `${scale[1]}m (ii)`, includePrimary: true },
+          { id: 'I', roman: 'subV7/I', subDegreeRoman: 'bII7', targetIdx: 0, targetLabel: `${scale[0]} (I)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'ii', roman: 'V7/ii', subDegreeRoman: 'bIII7', targetIdx: 1, targetLabel: `${scale[1]}m (ii)`, includePrimary: true },
           { id: 'iii', roman: 'V7/iii', subDegreeRoman: 'IV7', targetIdx: 2, targetLabel: `${scale[2]}m (iii)`, includePrimary: true },
-          { id: 'IV', roman: 'V7/IV', subDegreeRoman: '♭V7', targetIdx: 3, targetLabel: `${scale[3]} (IV)`, includePrimary: true },
-          { id: 'V', roman: 'V7/V', subDegreeRoman: '♭VI7', targetIdx: 4, targetLabel: `${scale[4]} (V)`, includePrimary: true },
-          { id: 'vi', roman: 'V7/vi', subDegreeRoman: '♭VII7', targetIdx: 5, targetLabel: `${scale[5]}m (vi)`, includePrimary: true }
+          { id: 'IV', roman: 'V7/IV', subDegreeRoman: 'bV7', targetIdx: 3, targetLabel: `${scale[3]} (IV)`, includePrimary: true },
+          { id: 'V', roman: 'V7/V', subDegreeRoman: 'bVI7', targetIdx: 4, targetLabel: `${scale[4]} (V)`, includePrimary: true },
+          { id: 'vi', roman: 'V7/vi', subDegreeRoman: 'bVII7', targetIdx: 5, targetLabel: `${scale[5]}m (vi)`, includePrimary: true }
         ]
       : [
-          { id: 'i', roman: 'subV7/i', subDegreeRoman: '♭II7', targetIdx: 0, targetLabel: `${scale[0]}m (i)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
-          { id: 'III', roman: 'V7/III', subDegreeRoman: '♭IV7', targetIdx: 2, targetLabel: `${scale[2]} (III)`, includePrimary: true },
-          { id: 'iv', roman: 'V7/iv', subDegreeRoman: '♭V7', targetIdx: 3, targetLabel: `${scale[3]}m (iv)`, includePrimary: true },
-          { id: 'v', roman: 'V7/v', subDegreeRoman: '♭VI7', targetIdx: 4, targetLabel: `${scale[4]}m (v)`, includePrimary: true },
+          { id: 'i', roman: 'subV7/i', subDegreeRoman: 'bII7', targetIdx: 0, targetLabel: `${scale[0]}m (i)`, primaryLabel: 'V7 (본래 5도)', includePrimary: false },
+          { id: 'III', roman: 'V7/III', subDegreeRoman: 'bIV7', targetIdx: 2, targetLabel: `${scale[2]} (III)`, includePrimary: true },
+          { id: 'iv', roman: 'V7/iv', subDegreeRoman: 'bV7', targetIdx: 3, targetLabel: `${scale[3]}m (iv)`, includePrimary: true },
+          { id: 'v', roman: 'V7/v', subDegreeRoman: 'bVI7', targetIdx: 4, targetLabel: `${scale[4]}m (v)`, includePrimary: true },
           { id: 'VI', roman: 'V7/VI', subDegreeRoman: 'VI7', targetIdx: 5, targetLabel: `${scale[5]} (VI)`, includePrimary: true },
           { id: 'VII', roman: 'V7/VII', subDegreeRoman: 'VII7', targetIdx: 6, targetLabel: `${scale[6]} (VII)`, includePrimary: true }
         ];
@@ -790,12 +987,16 @@
     PASTEL_PALETTE,
     CIRCLE_POSITIONS,
     MODAL_DIATONIC_ROWS,
+    MELODIC_MINOR_MODAL_ROWS,
+    MAJOR_MODE_INTERVALS,
+    MELODIC_MINOR_MODE_INTERVALS,
     noteToPitchClass,
     noteToKorean,
     getAccidentalList,
     getScaleNotes,
     getDiatonicChords,
     getModalDiatonicTable,
+    getMelodicMinorModalTable,
     getSecondaryDominants,
     getKeyQuickProgressions,
     notesToAscendingMidi,
